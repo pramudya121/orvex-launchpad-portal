@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           connection_key_ciphertext: string
           connector_id: string
@@ -50,6 +51,7 @@ export type Database = {
           lease_until: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           factory_cursor?: number
           id: string
@@ -75,6 +77,7 @@ export type Database = {
           verified_at: string
           wallet: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           quest_id: string
@@ -108,6 +111,7 @@ export type Database = {
           target: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -145,6 +149,7 @@ export type Database = {
           trader: string
           tx_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           base_amount: number
           block_hash?: string | null
@@ -211,6 +216,7 @@ export type Database = {
           virtual_token: number
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           created_at?: string
