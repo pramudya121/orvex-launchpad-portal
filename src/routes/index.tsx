@@ -61,8 +61,12 @@ function Home() {
   ];
   return (
     <div className="home-market space-y-8">
-      <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-6">
-        <div className="min-w-0">
+      <section className="glass relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-20 -top-24 size-72 rounded-full bg-primary/20 blur-3xl"
+        />
+        <div className="relative min-w-0">
           <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
             LITVM LITEFORGE · TESTNET
           </div>
@@ -73,7 +77,7 @@ function Home() {
             New launches. Open markets. On-chain momentum.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-3">
+        <div className="relative flex flex-col items-end gap-3">
           <MarketStatus />
           <Button asChild>
             <Link to="/create">
@@ -111,14 +115,11 @@ function Home() {
           ))}
         </section>
       )}
-      <section className="grid grid-cols-2 gap-y-5 border-b border-border pb-6 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div
-            key={s.label}
-            className="min-w-0 border-l border-border px-4 first:border-l-0 first:pl-0"
-          >
+          <div key={s.label} className="glass min-w-0 rounded-xl p-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <s.icon className="size-3.5" />
+              <s.icon className="size-3.5 text-primary-glow" />
               {s.label}
             </div>
             <div className="mt-2 break-words font-mono text-xl font-semibold">{s.value}</div>

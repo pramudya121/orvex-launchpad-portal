@@ -10,7 +10,14 @@ import { TokenLogo } from "@/components/orvex/TokenLogo";
 import { TokenCard } from "@/components/orvex/TokenCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
-const ALLOC = ["bg-primary", "bg-success", "bg-warning", "bg-primary-glow", "bg-danger", "bg-accent"];
+const ALLOC = [
+  "bg-primary",
+  "bg-success",
+  "bg-warning",
+  "bg-primary-glow",
+  "bg-danger",
+  "bg-accent",
+];
 
 export const Route = createFileRoute("/portfolio")({
   head: () => ({
@@ -67,10 +74,10 @@ function Portfolio() {
   if (isLoading || !data)
     return (
       <div className="space-y-6" aria-label="Loading portfolio">
-        <div className="h-24 animate-pulse bg-card" />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse bg-card" />
+            <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-card" />
           ))}
         </div>
       </div>
@@ -90,12 +97,16 @@ function Portfolio() {
               <Wallet className="size-6 text-primary-foreground" />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Portfolio value</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                Portfolio value
+              </p>
               <p className="font-mono text-3xl font-black md:text-4xl">{fmtUsd(total)}</p>
               <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-mono">{short(address)}</span>
                 <span className={pnl >= 0 ? "text-success" : "text-danger"}>
-                  {pnl >= 0 ? "+" : "−"}{fmtUsd(Math.abs(pnl))}{cost > 0 ? ` (${((pnl / cost) * 100).toFixed(2)}%)` : ""}
+                  {pnl >= 0 ? "+" : "−"}
+                  {fmtUsd(Math.abs(pnl))}
+                  {cost > 0 ? ` (${((pnl / cost) * 100).toFixed(2)}%)` : ""}
                 </span>
               </p>
             </div>
@@ -108,14 +119,22 @@ function Portfolio() {
           <div className="relative mt-6">
             <div className="flex h-2.5 overflow-hidden rounded-full bg-surface">
               {data.holdings.map((h, i) => (
-                <div key={h.token.id} title={h.token.symbol} className={ALLOC[i % ALLOC.length]} style={{ width: `${(h.valueUsd / total) * 100}%` }} />
+                <div
+                  key={h.token.id}
+                  title={h.token.symbol}
+                  className={ALLOC[i % ALLOC.length]}
+                  style={{ width: `${(h.valueUsd / total) * 100}%` }}
+                />
               ))}
             </div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
               {data.holdings.slice(0, 6).map((h, i) => (
                 <span key={h.token.id} className="flex items-center gap-1.5">
                   <span className={`size-2 rounded-full ${ALLOC[i % ALLOC.length]}`} />
-                  {h.token.symbol} <span className="font-mono text-muted-foreground">{((h.valueUsd / total) * 100).toFixed(1)}%</span>
+                  {h.token.symbol}{" "}
+                  <span className="font-mono text-muted-foreground">
+                    {((h.valueUsd / total) * 100).toFixed(1)}%
+                  </span>
                 </span>
               ))}
             </div>
@@ -130,12 +149,23 @@ function Portfolio() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { l: "Net spend", v: fmtUsd(cost), i: <Coins className="size-3.5" /> },
-          { l: "Value − spend", v: `${pnl >= 0 ? "+" : "−"}${fmtUsd(Math.abs(pnl))}`, i: <ArrowUpRight className="size-3.5" />, c: pnl >= 0 ? "text-success" : "text-danger" },
+          {
+            l: "Value − spend",
+            v: `${pnl >= 0 ? "+" : "−"}${fmtUsd(Math.abs(pnl))}`,
+            i: <ArrowUpRight className="size-3.5" />,
+            c: pnl >= 0 ? "text-success" : "text-danger",
+          },
           { l: "Assets held", v: String(data.holdings.length), i: <Wallet className="size-3.5" /> },
-          { l: "Your launches", v: String(data.created.length), i: <Rocket className="size-3.5" /> },
+          {
+            l: "Your launches",
+            v: String(data.created.length),
+            i: <Rocket className="size-3.5" />,
+          },
         ].map((x) => (
           <div key={x.l} className="rounded-xl border border-border bg-card/70 p-4">
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-muted-foreground">{x.i} {x.l}</p>
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-muted-foreground">
+              {x.i} {x.l}
+            </p>
             <p className={`mt-2 font-mono text-xl font-bold ${x.c ?? ""}`}>{x.v}</p>
           </div>
         ))}
@@ -180,9 +210,14 @@ function Portfolio() {
                       <td className="px-4 py-3 font-mono">{fmtUsd(valueUsd)}</td>
                       <td className="w-36 px-4 py-3">
                         <div className="h-1.5 overflow-hidden rounded-full bg-surface">
-                          <div className="h-full rounded-full bg-primary" style={{ width: `${total ? (valueUsd / total) * 100 : 0}%` }} />
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${total ? (valueUsd / total) * 100 : 0}%` }}
+                          />
                         </div>
-                        <span className="font-mono text-[10px] text-muted-foreground">{total ? ((valueUsd / total) * 100).toFixed(1) : "0"}%</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {total ? ((valueUsd / total) * 100).toFixed(1) : "0"}%
+                        </span>
                       </td>
                       <td
                         className={
