@@ -7,6 +7,7 @@ import { tokensQuery } from "@/lib/queries";
 import type { TokenView } from "@/lib/launchpad.functions";
 import { windowChange, windowVolume } from "@/lib/market";
 import { fmtUsd, fmtNum } from "@/lib/tokens";
+import { csvCell } from "@/lib/csv";
 import { LiveControls, RankCard, pct, type RankWindow } from "@/components/orvex/RankBoard";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +74,7 @@ function Trending() {
         rows.push([c.title, String(i + 1), t.name, t.symbol, t.address, String(c.metric(t))]),
       ),
     );
-    const blob = new Blob([rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n")], { type: "text/csv" });
+    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `orvex-trending-${win}.csv`;

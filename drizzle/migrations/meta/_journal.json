@@ -29,6 +29,13 @@
       "when": 1792385354530,
       "tag": "0003_bounded_factory_discovery_cursor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798745925139,
+      "tag": "0004_restrict_faucet_completion_reads",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,18 @@
 // Client-safe helper for the X App User Connector popup flow.
 // No secrets here — the server functions do the credential work.
 import { completeXConnection, startXConnect } from "./faucet.functions";
+import { walletClient } from "./web3/client";
+import { walletAuthorizationMessage, type WalletProof } from "./wallet-proof";
+import type { Address } from "viem";
+
+export async function signFaucetWallet(wallet: string): Promise<WalletProof> {
+  const issuedAt = Date.now();
+  const origin = window.location.origin;
+  const message = walletAuthorizationMessage(wallet, origin, issuedAt);
+  const client = await walletClient(wallet as Address);
+  const signature = await client.signMessage({ message });
+  return { wallet: wallet.toLowerCase(), origin, issuedAt, signature };
+}
 
 function waitForOAuthCompletion(popup: Window) {
   return new Promise<string | null>((resolve, reject) => {
@@ -36,12 +48,12 @@ function waitForOAuthCompletion(popup: Window) {
 }
 
 /** Opens the X consent popup and stores the resulting connection server-side. */
-export async function connectX(wallet: string) {
+export async function connectX(wallet: string, startProof: WalletProof): Promise<WalletProof> {
   const popup = window.open("", "lovable-oauth", "width=600,height=720");
   if (!popup) throw new Error("Popup blocked. Allow popups and try again.");
   let code: string | null;
   try {
-    const { authorizationUrl } = await startXConnect({ data: { wallet } });
+    const { authorizationUrl } = await startXConnect({ data: { wallet, proof: startProof } });
     const completion = waitForOAuthCompletion(popup);
     popup.location.href = authorizationUrl;
     code = await completion;
@@ -49,5 +61,8 @@ export async function connectX(wallet: string) {
     popup.close();
     throw error;
   }
-  if (code) await completeXConnection({ data: { wallet, code } });
+  if (!code) return startProof;
+  const completionProof = await signFaucetWallet(wallet);
+  await completeXConnection({ data: { wallet, code, proof: completionProof } });
+  return completionProof;
 }

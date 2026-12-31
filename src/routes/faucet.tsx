@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Loader2,
   RefreshCw,
+  ShieldCheck,
   Wallet,
   X as XIcon,
 } from "lucide-react";
@@ -19,7 +20,8 @@ import { CONTRACTS, explorerAddress, explorerTx } from "@/lib/web3/chain";
 import { claimFaucet, faucetHasClaimed, faucetState } from "@/lib/web3/faucet";
 import { walletError } from "@/lib/web3/actions";
 import { disconnectX, getXStatus, listFaucetQuests, verifyFaucetQuests } from "@/lib/faucet.functions";
-import { connectX } from "@/lib/x-connect";
+import { connectX, signFaucetWallet } from "@/lib/x-connect";
+import { isWalletProofFresh, type WalletProof } from "@/lib/wallet-proof";
 import { short } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +45,8 @@ function Faucet() {
   const { address, open } = useWallet();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [storedProof, setStoredProof] = useState<WalletProof | null>(null);
+  const proof = address && isWalletProofFresh(storedProof, address) ? storedProof : null;
 
   const state = useQuery({ queryKey: ["faucet"], queryFn: faucetState, refetchInterval: 20_000 });
   const claimed = useQuery({
@@ -52,13 +56,16 @@ function Faucet() {
     refetchInterval: 20_000,
   });
   const xStatus = useQuery({
-    queryKey: ["xStatus", address],
-    queryFn: () => getXStatus({ data: { wallet: address! } }),
-    enabled: !!address,
+    queryKey: ["xStatus", address, proof?.issuedAt],
+    queryFn: () => getXStatus({ data: { wallet: address!, proof: proof! } }),
+    enabled: !!address && !!proof,
   });
   const quests = useQuery({
-    queryKey: ["faucetQuests", address],
-    queryFn: () => listFaucetQuests({ data: { wallet: address ?? undefined } }),
+    queryKey: ["faucetQuests", address, proof?.issuedAt],
+    queryFn: () =>
+      address && proof
+        ? listFaucetQuests({ data: { wallet: address, proof } })
+        : listFaucetQuests({ data: {} }),
   });
 
   const refresh = () => {
@@ -69,7 +76,7 @@ function Faucet() {
   const activeQuests = (quests.data?.quests ?? []).filter((q) => q.active);
   const done = new Set(quests.data?.completed ?? []);
   const allDone = activeQuests.length > 0 && activeQuests.every((q) => done.has(q.id));
-  const xConnected = !!xStatus.data?.connected;
+  const xConnected = !!proof && !!xStatus.data?.connected;
   const canClaim = !!address && xConnected && allDone && !claimed.data;
 
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
@@ -85,17 +92,29 @@ function Faucet() {
     }
   };
 
+  const onAuthorizeWallet = () =>
+    run("auth", async () => {
+      setStoredProof(await signFaucetWallet(address!));
+    }, "Wallet verified");
+
   const onConnectX = () =>
     run("x", async () => {
-      await connectX(address!);
+      const startProof = proof ?? (await signFaucetWallet(address!));
+      setStoredProof(await connectX(address!, startProof));
     }, "X account connected");
 
   const onDisconnectX = () =>
-    run("x", () => disconnectX({ data: { wallet: address! } }), "X account disconnected");
+    run("x", async () => {
+      const currentProof = proof ?? (await signFaucetWallet(address!));
+      setStoredProof(currentProof);
+      await disconnectX({ data: { wallet: address!, proof: currentProof } });
+    }, "X account disconnected");
 
   const onVerify = () =>
     run("verify", async () => {
-      const r = await verifyFaucetQuests({ data: { wallet: address! } });
+      const currentProof = proof ?? (await signFaucetWallet(address!));
+      setStoredProof(currentProof);
+      const r = await verifyFaucetQuests({ data: { wallet: address!, proof: currentProof } });
       if (!r.allDone && r.failed.length)
         throw new Error("Some quests are not done yet on X — complete them and verify again");
     }, "Quests verified");
@@ -175,7 +194,17 @@ function Faucet() {
           done={xConnected}
           locked={!address}
           action={
-            !address ? null : xConnected ? (
+            !address ? null : !proof ? (
+              <div className="flex flex-col items-end gap-1">
+                <Button size="sm" variant="outline" disabled={busy !== null} onClick={onAuthorizeWallet}>
+                  {busy === "auth" ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+                  Verify wallet
+                </Button>
+                <span className="text-[10px] text-muted-foreground">Free signature · valid for 5 minutes</span>
+              </div>
+            ) : xStatus.isPending ? (
+              <span className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Checking X…</span>
+            ) : xConnected ? (
               <div className="flex items-center gap-2">
                 {xStatus.data?.connected && xStatus.data.profile?.profile_image_url ? (
                   <img src={xStatus.data.profile.profile_image_url} alt="" className="size-6 rounded-full" />
@@ -188,7 +217,7 @@ function Faucet() {
                 </Button>
               </div>
             ) : (
-              <Button size="sm" variant="outline" disabled={busy === "x"} onClick={onConnectX}>
+              <Button size="sm" variant="outline" disabled={busy !== null} onClick={onConnectX}>
                 {busy === "x" ? <Loader2 className="size-4 animate-spin" /> : <XIcon className="size-4" />}
                 {xStatus.data && !xStatus.data.connected && "reconnectRequired" in xStatus.data
                   ? "Reconnect X"

@@ -18,6 +18,7 @@ import {
 } from "@/server/appUserConnections.server";
 import { faucetAbi } from "@/lib/web3/abi";
 import { CONTRACTS, litvm } from "@/lib/web3/chain";
+import { verifyWalletProof, type WalletProof } from "@/lib/wallet-proof";
 import type { Database } from "@/integrations/supabase/types";
 
 const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
@@ -27,6 +28,15 @@ export const X_SCOPES = ["users.read", "tweet.read", "offline.access", "follows.
 function validWallet(input: unknown): string {
   if (typeof input !== "string" || !isAddress(input)) throw new Error("A valid wallet address is required");
   return input.toLowerCase();
+}
+
+async function requireWalletAuthorization(walletInput: unknown, proof: unknown) {
+  const wallet = validWallet(walletInput);
+  const request = getRequest();
+  if (!request) throw new Error("Wallet authorization is required");
+  const valid = await verifyWalletProof(wallet, proof, new URL(request.url).origin);
+  if (!valid) throw new Error("Wallet authorization is invalid or expired. Sign again.");
+  return wallet;
 }
 
 function publicReadClient() {
@@ -57,20 +67,23 @@ export type FaucetQuest = {
 // ---------------- Quests (public read) ----------------
 
 export const listFaucetQuests = createServerFn({ method: "GET" })
-  .inputValidator((input?: { wallet?: string | undefined }) => input ?? {})
+  .inputValidator((input?: { wallet?: string | undefined; proof?: WalletProof | undefined }) => input ?? {})
   .handler(async ({ data }) => {
+    const wallet = data.wallet === undefined ? null : await requireWalletAuthorization(data.wallet, data.proof);
     const db = publicReadClient();
     const { data: quests, error } = await db
       .from("faucet_quests")
       .select("id, title, description, kind, target, active, position")
       .order("position", { ascending: true });
-    if (error) throw error;
+    if (error) throw new Error("Faucet quests are unavailable");
     let completed: string[] = [];
-    if (data.wallet && isAddress(data.wallet)) {
-      const { data: rows } = await db
+    if (wallet) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows, error: completionError } = await supabaseAdmin
         .from("faucet_quest_completions")
         .select("quest_id")
-        .eq("wallet", data.wallet.toLowerCase());
+        .eq("wallet", wallet);
+      if (completionError) throw new Error("Faucet progress is unavailable");
       completed = (rows ?? []).map((r) => r.quest_id);
     }
     return { quests: (quests ?? []) as FaucetQuest[], completed };
@@ -79,9 +92,9 @@ export const listFaucetQuests = createServerFn({ method: "GET" })
 // ---------------- X connection ----------------
 
 export const startXConnect = createServerFn({ method: "POST" })
-  .inputValidator((input: { wallet: string }) => input)
+  .inputValidator((input: { wallet: string; proof: WalletProof }) => input)
   .handler(async ({ data }) => {
-    const wallet = validWallet(data.wallet);
+    const wallet = await requireWalletAuthorization(data.wallet, data.proof);
     const clientKey = process.env["X_APP_USER_CONNECTOR_CLIENT_API_KEY"];
     if (!clientKey) throw new Error("X connection is not configured yet");
     const request = getRequest();
@@ -106,10 +119,11 @@ export const startXConnect = createServerFn({ method: "POST" })
   });
 
 export const completeXConnection = createServerFn({ method: "POST" })
-  .inputValidator((input: { wallet: string; code: string }) => input)
+  .inputValidator((input: { wallet: string; code: string; proof: WalletProof }) => input)
   .handler(async ({ data }) => {
-    const wallet = validWallet(data.wallet);
-    if (!data.code || typeof data.code !== "string") throw new Error("Missing OAuth code");
+    const wallet = await requireWalletAuthorization(data.wallet, data.proof);
+    if (typeof data.code !== "string" || !data.code.trim() || data.code.length > 2048)
+      throw new Error("Missing or invalid OAuth code");
     const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(GATEWAY_BASE_URL, data.code);
     if (connectorId !== X_CONNECTOR) throw new Error("OAuth completion returned the wrong connector");
     await saveConnectionKeyForUser(wallet, connectorId, connectionAPIKey);
@@ -131,9 +145,9 @@ async function xApi(wallet: string, path: string) {
 }
 
 export const getXStatus = createServerFn({ method: "GET" })
-  .inputValidator((input: { wallet: string }) => input)
+  .inputValidator((input: { wallet: string; proof: WalletProof }) => input)
   .handler(async ({ data }) => {
-    const wallet = validWallet(data.wallet);
+    const wallet = await requireWalletAuthorization(data.wallet, data.proof);
     const r = await xApi(wallet, "/users/me?user.fields=id,name,username,profile_image_url");
     if (r.status === "disconnected") return { connected: false as const };
     if (r.status === "reconnect") return { connected: false as const, reconnectRequired: true };
@@ -143,9 +157,9 @@ export const getXStatus = createServerFn({ method: "GET" })
   });
 
 export const disconnectX = createServerFn({ method: "POST" })
-  .inputValidator((input: { wallet: string }) => input)
+  .inputValidator((input: { wallet: string; proof: WalletProof }) => input)
   .handler(async ({ data }) => {
-    const wallet = validWallet(data.wallet);
+    const wallet = await requireWalletAuthorization(data.wallet, data.proof);
     const key = await getConnectionKeyForUser(wallet, X_CONNECTOR);
     if (key) {
       await disconnectAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectionAPIKey: key, connectorId: X_CONNECTOR });
@@ -167,19 +181,22 @@ async function xUserId(wallet: string) {
 
 /** Verifies every active X quest for the wallet and records completions. */
 export const verifyFaucetQuests = createServerFn({ method: "POST" })
-  .inputValidator((input: { wallet: string }) => input)
+  .inputValidator((input: { wallet: string; proof: WalletProof }) => input)
   .handler(async ({ data }) => {
-    const wallet = validWallet(data.wallet);
+    const wallet = await requireWalletAuthorization(data.wallet, data.proof);
     const db = publicReadClient();
-    const { data: quests } = await db
+    const { data: quests, error: questsError } = await db
       .from("faucet_quests")
       .select("id, title, kind, target, active")
       .eq("active", true);
+    if (questsError) throw new Error("Faucet quests are unavailable");
     const active = (quests ?? []) as Pick<FaucetQuest, "id" | "title" | "kind" | "target">[];
-    const { data: doneRows } = await db
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: doneRows, error: doneError } = await supabaseAdmin
       .from("faucet_quest_completions")
       .select("quest_id")
       .eq("wallet", wallet);
+    if (doneError) throw new Error("Faucet progress is unavailable");
     const done = new Set((doneRows ?? []).map((r) => r.quest_id));
     const pending = active.filter((q) => !done.has(q.id));
     if (!pending.length) return { verified: [] as string[], failed: [] as string[], allDone: true };
@@ -234,7 +251,6 @@ export const verifyFaucetQuests = createServerFn({ method: "POST" })
     }
 
     if (verified.length) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error } = await supabaseAdmin
         .from("faucet_quest_completions")
         .upsert(
