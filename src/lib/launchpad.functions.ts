@@ -169,6 +169,9 @@ function toView(t: TokenRow, trades: TradeView[], stats?: MarketStats): TokenVie
   };
 }
 
+/** Tokens created before this instant are hidden from every read; newer launches stay visible. */
+const TOKENS_VISIBLE_SINCE = "2026-12-31T21:15:00Z";
+
 export const listTokens = createServerFn({ method: "GET" }).handler(
   async (): Promise<TokenView[]> => {
     const sb = publicClient();
@@ -176,6 +179,7 @@ export const listTokens = createServerFn({ method: "GET" }).handler(
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .order("created_at", { ascending: false })
       .limit(TOKEN_PAGE_SIZE);
     if (error) throw new Error("Could not load tokens");
@@ -196,7 +200,7 @@ export const listTokenPage = createServerFn({ method: "GET" })
   }).parse(d))
   .handler(async ({ data }) => {
     const sb = publicClient();
-    let query = sb.from("tokens").select("*").eq("onchain", true);
+    let query = sb.from("tokens").select("*").eq("onchain", true).gte("created_at", TOKENS_VISIBLE_SINCE);
     if (data.stage === "curve" || data.stage === "graduated") query = query.eq("graduated", data.stage === "graduated");
     if (data.stage === "favorites") {
       if (!data.favorites.length) return { tokens: [] as TokenView[], nextCursor: null };
@@ -223,6 +227,7 @@ export const getTokenDetail = createServerFn({ method: "GET" })
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .eq("symbol", data.symbol.toUpperCase())
       .order("created_at")
       .limit(1)
@@ -323,6 +328,7 @@ export const getPortfolio = createServerFn({ method: "GET" })
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .limit(500);
     if (tokensError) throw new Error("Portfolio tokens could not be loaded");
     const { data: trades, error: tradesError } = await sb
@@ -367,7 +373,7 @@ export const getPortfolio = createServerFn({ method: "GET" })
       partial: list.length >= 500 || (trades?.length ?? 0) >= 1000,
       holdings,
       created: list.filter((t) => t.creator === a).map((t) => toView(t, [])),
-      history: (trades ?? []).slice(0, 20).map((x) => ({
+      history: (trades ?? []).filter((x) => list.some((t) => t.id === x.token_id)).slice(0, 20).map((x) => ({
         ...toTrade(x),
         symbol: list.find((h) => h.id === x.token_id)?.symbol ?? "?",
       })),
@@ -381,6 +387,7 @@ export const getLeaderboard = createServerFn({ method: "GET" }).handler(async ()
     .from("tokens")
     .select("*")
     .eq("onchain", true)
+    .gte("created_at", TOKENS_VISIBLE_SINCE)
     .limit(500);
   if (tokensError) throw new Error("Leaderboard tokens could not be loaded");
   const { data: trades, error: tradesError } = await sb
@@ -453,6 +460,7 @@ export const listLiveTrades = createServerFn({ method: "GET" }).handler(async ()
   const { data, error } = await sb
     .from("token_trades")
     .select("*, tokens!inner(symbol, logo_url)")
+    .gte("tokens.created_at", TOKENS_VISIBLE_SINCE)
     .order("created_at", { ascending: false })
     .limit(30);
   if (error) throw new Error("Could not load live trades");
