@@ -5,8 +5,8 @@ export const litvm = defineChain({
   id: 4441,
   name: "LitVM LiteForge",
   nativeCurrency: { name: "zkLTC", symbol: "zkLTC", decimals: 18 },
-  rpcUrls: { default: { http: ["https://liteforge.rpc.caldera.xyz/http"] } },
-  blockExplorers: { default: { name: "LiteForge Explorer", url: "https://liteforge.explorer.caldera.xyz" } },
+  rpcUrls: { default: { http: ["https://rpc.testnet.liteforge.zeeve.net"] } },
+  blockExplorers: { default: { name: "LiteForge Explorer", url: "https://explorer.testnet.liteforge.zeeve.net" } },
   contracts: { multicall3: { address: "0x25E7345084F79efC1b296d0c4a1B664191544bC4" } },
   testnet: true,
 });
