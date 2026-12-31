@@ -43,16 +43,16 @@ import { poolPage } from "@/lib/web3/pools";
 export const Route = createFileRoute("/dex")({
   head: () => ({
     meta: [
-      { title: "ORVEX DEX — Swap on LitVM" },
+      { title: "ForgePad DEX — Swap on LitVM" },
       {
         name: "description",
         content:
-          "Swap zkLTC, ORVX, TRX, XRP, ADA, ZEC and XMR on the ORVEX DEX on LitVM LiteForge.",
+          "Swap zkLTC, ORVX, TRX, XRP, ADA, ZEC and XMR on the ForgePad DEX on LitVM LiteForge.",
       },
-      { property: "og:title", content: "ORVEX DEX — Swap on LitVM" },
+      { property: "og:title", content: "ForgePad DEX — Swap on LitVM" },
       {
         property: "og:description",
-        content: "Swap tokens on LitVM LiteForge with the ORVEX router.",
+        content: "Swap tokens on LitVM LiteForge with the ForgePad router.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -200,7 +200,7 @@ function Dex() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-5">
         <div>
           <div className="mb-2 text-[10px] uppercase tracking-widest text-primary">
-            ORVEX Exchange · Testnet
+            ForgePad Exchange · Testnet
           </div>
           <h1 className="text-3xl font-bold">DEX</h1>
           <p className="mt-2 text-xs text-muted-foreground">Live quotes · On-chain pool reserves</p>

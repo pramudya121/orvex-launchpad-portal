@@ -54,19 +54,19 @@ export const Route = createFileRoute("/token/$symbol")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
-        title: loaderData ? `${loaderData.name} ($${loaderData.symbol}) — ORVEX` : "Token — ORVEX",
+        title: loaderData ? `${loaderData.name} ($${loaderData.symbol}) — ForgePad` : "Token — ForgePad",
       },
       {
         name: "description",
         content: loaderData
           ? `Live bonding-curve chart and trading for ${loaderData.name} on LitVM.`
-          : "Token on ORVEX",
+          : "Token on ForgePad",
       },
       {
         property: "og:title",
-        content: loaderData ? `${loaderData.name} on ORVEX` : "Token — ORVEX",
+        content: loaderData ? `${loaderData.name} on ForgePad` : "Token — ForgePad",
       },
-      { property: "og:description", content: "Live chart, curve progress and trading on ORVEX." },
+      { property: "og:description", content: "Live chart, curve progress and trading on ForgePad." },
     ],
   }),
   component: TokenPage,

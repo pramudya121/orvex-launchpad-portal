@@ -43,12 +43,12 @@ export const Route = createFileRoute("/create")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "Create a Token — ORVEX" },
+      { title: "Create a Token — ForgePad" },
       {
         name: "description",
         content: "Launch your own ERC-20 memecoin on LitVM in four simple steps.",
       },
-      { property: "og:title", content: "Create a Token — ORVEX" },
+      { property: "og:title", content: "Create a Token — ForgePad" },
       {
         property: "og:description",
         content: "Launch your own memecoin on LitVM in four simple steps.",
@@ -617,7 +617,7 @@ function Create() {
                   ["Launch fee", fee === undefined ? "…" : `${fee} zkLTC`],
                   ["Factory", `${CONTRACTS.factory.slice(0, 8)}…`],
                   ["Fees go to", "FeeManager (treasury · team · marketing)"],
-                  ["After the curve", "Liquidity moves to the ORVEX DEX"],
+                  ["After the curve", "Liquidity moves to the ForgePad DEX"],
                 ].map(([k, v]) => (
                   <div key={k} className="rounded-lg bg-surface/60 p-3">
                     <div className="text-xs text-muted-foreground">{k}</div>

@@ -20,15 +20,15 @@ export const Route = createFileRoute("/leaderboard")({
     ]),
   head: () => ({
     meta: [
-      { title: "Hall of Legends — ORVEX Leaderboard" },
+      { title: "Hall of Legends — ForgePad Leaderboard" },
       {
         name: "description",
-        content: "Podium of top movers, volume champions, busiest creators and traders on ORVEX.",
+        content: "Podium of top movers, volume champions, busiest creators and traders on ForgePad.",
       },
-      { property: "og:title", content: "ORVEX Hall of Legends" },
+      { property: "og:title", content: "ForgePad Hall of Legends" },
       {
         property: "og:description",
-        content: "Top tokens, creators and traders on ORVEX, ranked live from on-chain trades.",
+        content: "Top tokens, creators and traders on ForgePad, ranked live from on-chain trades.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -83,7 +83,7 @@ function Leaderboard() {
           Hall of Legends <span className="text-warning">🏆</span>
         </h1>
         <p className="relative mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
-          Top movers, volume champions and the busiest creators on ORVEX — ranked live from the indexed trade tape.
+          Top movers, volume champions and the busiest creators on ForgePad — ranked live from the indexed trade tape.
         </p>
         <div className="relative mt-5 flex justify-center">
           <LiveControls win={win} setWin={setWin} />

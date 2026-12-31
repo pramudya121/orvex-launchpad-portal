@@ -43,12 +43,12 @@ export const Route = createFileRoute("/explore")({
   }),
   head: () => ({
     meta: [
-      { title: "Explore Tokens — ORVEX" },
+      { title: "Explore Tokens — ForgePad" },
       {
         name: "description",
-        content: "Live token markets, bonding curve progress and watchlists on ORVEX.",
+        content: "Live token markets, bonding curve progress and watchlists on ForgePad.",
       },
-      { property: "og:title", content: "Explore Tokens — ORVEX" },
+      { property: "og:title", content: "Explore Tokens — ForgePad" },
       { property: "og:description", content: "Discover token markets on LitVM LiteForge." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -125,7 +125,7 @@ function Explore() {
         <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div className="min-w-0">
             <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-              ORVEX Markets
+              ForgePad Markets
             </div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Explore</h1>
             <p className="mt-2 text-sm text-muted-foreground">

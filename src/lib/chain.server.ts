@@ -210,7 +210,7 @@ export async function indexTransaction(
     );
     symbol = t.symbol;
   }
-  if (!symbol) return { error: "No ORVEX launch or curve trade found in this transaction" };
+  if (!symbol) return { error: "No ForgePad launch or curve trade found in this transaction" };
   return { ok: true as const, symbol };
 }
 

@@ -24,13 +24,13 @@ export const Route = createFileRoute("/portfolio")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "Portfolio — ORVEX" },
+      { title: "Portfolio — ForgePad" },
       {
         name: "description",
-        content: "Track your memecoin holdings, launches and trade history on ORVEX.",
+        content: "Track your memecoin holdings, launches and trade history on ForgePad.",
       },
-      { property: "og:title", content: "Portfolio — ORVEX" },
-      { property: "og:description", content: "Track your memecoin holdings on ORVEX." },
+      { property: "og:title", content: "Portfolio — ForgePad" },
+      { property: "og:description", content: "Track your memecoin holdings on ForgePad." },
     ],
   }),
   component: Portfolio,

@@ -13,12 +13,12 @@ import { MarketError, MarketNotFound } from "@/components/orvex/RouteFeedback";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ORVEX — Live Launchpad Markets" },
+      { title: "ForgePad — Live Launchpad Markets" },
       {
         name: "description",
         content: "Discover launches, track bonding curves and trade tokens on LitVM LiteForge.",
       },
-      { property: "og:title", content: "ORVEX — Live Launchpad Markets" },
+      { property: "og:title", content: "ForgePad — Live Launchpad Markets" },
       {
         property: "og:description",
         content: "Live token markets and bonding curve launches on LitVM.",
@@ -71,7 +71,7 @@ function Home() {
             LITVM LITEFORGE · TESTNET
           </div>
           <h1 className="text-3xl font-extrabold sm:text-4xl">
-            ORVEX <span className="font-normal text-muted-foreground">Markets</span>
+            ForgePad <span className="font-normal text-muted-foreground">Markets</span>
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             New launches. Open markets. On-chain momentum.

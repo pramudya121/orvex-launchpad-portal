@@ -183,7 +183,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             )}
           </div>
           <p className="flex items-center gap-2 border-t border-border bg-surface/40 px-5 py-3 text-[11px] text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-success" /> ORVEX never asks for your seed phrase or private key.
+            <ShieldCheck className="size-3.5 text-success" /> ForgePad never asks for your seed phrase or private key.
           </p>
         </DialogContent>
       </Dialog>

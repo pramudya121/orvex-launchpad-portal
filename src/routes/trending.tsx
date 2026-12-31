@@ -14,15 +14,15 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/trending")({
   head: () => ({
     meta: [
-      { title: "Trending — ORVEX" },
+      { title: "Trending — ForgePad" },
       {
         name: "description",
-        content: "Top gainers, losers, volume leaders and most-held tokens on ORVEX, ranked live.",
+        content: "Top gainers, losers, volume leaders and most-held tokens on ForgePad, ranked live.",
       },
-      { property: "og:title", content: "Trending — ORVEX" },
+      { property: "og:title", content: "Trending — ForgePad" },
       {
         property: "og:description",
-        content: "Live top movers and volume champions on the ORVEX bonding-curve launchpad.",
+        content: "Live top movers and volume champions on the ForgePad bonding-curve launchpad.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -90,7 +90,7 @@ function Trending() {
             <Flame className="size-6 text-warning" /> Trending
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Top movers, volume champions and the most-held tokens on ORVEX — ranked live from the indexed trade tape.
+            Top movers, volume champions and the most-held tokens on ForgePad — ranked live from the indexed trade tape.
           </p>
         </div>
         <LiveControls win={win} setWin={setWin} />
