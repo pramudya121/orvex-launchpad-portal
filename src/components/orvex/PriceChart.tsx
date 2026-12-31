@@ -131,7 +131,7 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
   const pct = Math.min(100, token.progress);
 
   return (
-    <div ref={wrap} className="glass rounded-2xl bg-background p-3">
+    <div ref={wrap} className="glass min-w-0 rounded-2xl bg-background p-3">
       {/* Graduation progress lives inside the chart terminal */}
       <div className="mb-3 flex items-center gap-3">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-glow">
@@ -182,7 +182,7 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
             onClick={() => setTf(k)}
             className={cn(
               "rounded-md px-2.5 py-1 font-mono text-xs transition",
-              tf === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-surface hover:text-foreground",
+              tf === k ? "bg-primary/20 text-primary-glow ring-1 ring-primary/40" : "text-muted-foreground hover:bg-surface hover:text-foreground",
             )}
           >
             {TF_LABELS[k]}
