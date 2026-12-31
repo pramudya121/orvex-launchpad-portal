@@ -382,36 +382,46 @@ function Create() {
           </div>
           <MarketStatus />
         </div>
-        <ol className="mt-6 flex gap-2">
+        <ol className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex-1" aria-current={i === step ? "step" : undefined}>
+            <li key={s} aria-current={i === step ? "step" : undefined}>
               <button
                 type="button"
                 disabled={i >= step || !!deploy}
                 onClick={() => setStep(i)}
-                className="w-full text-left enabled:cursor-pointer enabled:hover:opacity-80"
+                className={cn(
+                  "h-full w-full rounded-xl border p-3 text-left transition disabled:cursor-default",
+                  i === step
+                    ? "border-primary/50 bg-primary/10"
+                    : "border-border bg-card/60 enabled:hover:border-primary/30",
+                )}
               >
                 <div
                   className={cn(
-                    "h-1 rounded-full transition",
-                    i <= step ? "bg-gradient-primary" : "bg-surface",
-                  )}
-                />
-                <div
-                  className={cn(
-                    "mt-2 flex items-center gap-1 text-xs",
+                    "flex items-center gap-2 text-xs font-medium",
                     i === step ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {i < step && <Check className="size-3 text-success" />}
-                  {i + 1}. {s}
+                  <span
+                    className={cn(
+                      "grid size-5 place-items-center rounded-full text-[10px]",
+                      i < step
+                        ? "bg-success/20 text-success"
+                        : i === step
+                          ? "bg-gradient-primary text-primary-foreground"
+                          : "bg-surface text-muted-foreground",
+                    )}
+                  >
+                    {i < step ? <Check className="size-3" /> : i + 1}
+                  </span>
+                  {s}
                 </div>
               </button>
             </li>
           ))}
         </ol>
 
-        <div className="mt-6 space-y-5 border-t border-border py-6">
+        <div className="glass mt-4 space-y-5 rounded-2xl p-5 sm:p-6">
           {step === 0 && (
             <>
               <Field label="Logo (optional)">
