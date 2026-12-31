@@ -188,20 +188,6 @@ function Home() {
           </div>
         </aside>
       </div>
-      <section className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-5">
-        <div>
-          <h2 className="font-semibold">DEX markets</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Swap assets and inspect live pool reserves.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to="/dex">
-            Open DEX
-            <ArrowUpRight />
-          </Link>
-        </Button>
-      </section>
     </div>
   );
 }

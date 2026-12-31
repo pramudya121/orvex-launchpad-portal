@@ -54,7 +54,9 @@ export const Route = createFileRoute("/token/$symbol")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
-        title: loaderData ? `${loaderData.name} ($${loaderData.symbol}) — ForgePad` : "Token — ForgePad",
+        title: loaderData
+          ? `${loaderData.name} ($${loaderData.symbol}) — ForgePad`
+          : "Token — ForgePad",
       },
       {
         name: "description",
@@ -66,7 +68,10 @@ export const Route = createFileRoute("/token/$symbol")({
         property: "og:title",
         content: loaderData ? `${loaderData.name} on ForgePad` : "Token — ForgePad",
       },
-      { property: "og:description", content: "Live chart, curve progress and trading on ForgePad." },
+      {
+        property: "og:description",
+        content: "Live chart, curve progress and trading on ForgePad.",
+      },
     ],
   }),
   component: TokenPage,
@@ -115,7 +120,11 @@ function TokenPage() {
   };
   const stats: [string, string, string][] = [
     ["Market cap", fmtUsd(t.marketCapUsd), ""],
-    ["24h", `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`, change > 0 ? "text-success" : change < 0 ? "text-danger" : ""],
+    [
+      "24h",
+      `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`,
+      change > 0 ? "text-success" : change < 0 ? "text-danger" : "",
+    ],
     ["Volume 24h", fmtUsd(t.volume24hUsd), ""],
     ["Trades 24h", String(t.trades24h), ""],
     ["Raised", `${t.realBase.toFixed(3)} zkLTC`, ""],
@@ -126,7 +135,10 @@ function TokenPage() {
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-primary/20 blur-3xl" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-primary/20 blur-3xl"
+        />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <div className="shrink-0 rounded-full bg-gradient-primary p-[3px] shadow-glow">
@@ -227,7 +239,9 @@ function TokenPage() {
                         <span
                           className={cn(
                             "w-fit rounded px-1.5 py-0.5 font-semibold",
-                            x.side === "buy" ? "bg-success/15 text-success" : "bg-danger/15 text-danger",
+                            x.side === "buy"
+                              ? "bg-success/15 text-success"
+                              : "bg-danger/15 text-danger",
                           )}
                         >
                           {x.side.toUpperCase()}
@@ -242,7 +256,9 @@ function TokenPage() {
                         >
                           {short(x.trader)}
                         </a>
-                        <span className="text-right text-muted-foreground">{fmtAge(x.createdAt)}</span>
+                        <span className="text-right text-muted-foreground">
+                          {fmtAge(x.createdAt)}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -265,22 +281,41 @@ function TokenPage() {
               ))}
             </TabsContent>
             <TabsContent value="info" className="glass space-y-5 rounded-2xl p-5 text-sm">
-              <p className="leading-relaxed text-muted-foreground">{t.description || "No description."}</p>
+              <p className="leading-relaxed text-muted-foreground">
+                {t.description || "No description."}
+              </p>
               <dl className="grid gap-3 sm:grid-cols-2">
                 {[
                   ["Creator", short(t.creator), explorerAddress(t.creator)],
                   ["Total supply", fmtNum(t.reserves.totalSupply), null],
                   ["On bonding curve", fmtNum(t.reserves.saleSupply), null],
-                  ["DEX liquidity allocation", fmtNum(t.reserves.totalSupply - t.reserves.saleSupply), null],
+                  [
+                    "DEX liquidity allocation",
+                    fmtNum(t.reserves.totalSupply - t.reserves.saleSupply),
+                    null,
+                  ],
                   ["Trade fee", `${t.reserves.feeBps / 100}%`, null],
-                  ["Bonding curve", t.curveAddress ? short(t.curveAddress) : "—", t.curveAddress ? explorerAddress(t.curveAddress) : null],
-                  ["DEX pair", t.pairAddress ? short(t.pairAddress) : "Not yet", t.pairAddress ? explorerAddress(t.pairAddress) : null],
+                  [
+                    "Bonding curve",
+                    t.curveAddress ? short(t.curveAddress) : "—",
+                    t.curveAddress ? explorerAddress(t.curveAddress) : null,
+                  ],
+                  [
+                    "DEX pair",
+                    t.pairAddress ? short(t.pairAddress) : "Not yet",
+                    t.pairAddress ? explorerAddress(t.pairAddress) : null,
+                  ],
                 ].map(([k, v, href]) => (
                   <div key={k} className="rounded-lg bg-surface/60 p-3">
                     <dt className="text-xs text-muted-foreground">{k}</dt>
                     <dd className="mt-1 font-mono text-xs">
                       {href ? (
-                        <a href={href} target="_blank" rel="noreferrer" className="transition hover:text-primary-glow">
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="transition hover:text-primary-glow"
+                        >
                           {v}
                         </a>
                       ) : (
@@ -368,7 +403,7 @@ function SwapPanel({ t }: { t: TokenView }) {
     setBusy(true);
     try {
       const freshBalance = await qc.fetchQuery(
-        tradeBalanceQuery(address, side === "buy" ? null : t.address as Address),
+        tradeBalanceQuery(address, side === "buy" ? null : (t.address as Address)),
       );
       const balanceError = tradeBalanceError(amt, freshBalance, inUnit);
       if (balanceError) throw new Error(balanceError);
@@ -462,17 +497,42 @@ function SwapPanel({ t }: { t: TokenView }) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>You pay ({inUnit})</span>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span title={balanceText ?? undefined} aria-label={`${inUnit} balance`} className="break-all font-mono">
-            Balance: {!address ? "—" : activeBalance.isPending ? "Loading…" : balanceText === null ? "Unavailable" : `${Number(balanceText) > 0 && Number(balanceText) < 0.00000001 ? "<0.00000001" : Number(balanceText).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${inUnit}`}
+          <span
+            title={balanceText ?? undefined}
+            aria-label={`${inUnit} balance`}
+            className="break-all font-mono"
+          >
+            Balance:{" "}
+            {!address
+              ? "—"
+              : activeBalance.isPending
+                ? "Loading…"
+                : balanceText === null
+                  ? "Unavailable"
+                  : `${Number(balanceText) > 0 && Number(balanceText) < 0.00000001 ? "<0.00000001" : Number(balanceText).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${inUnit}`}
           </span>
           {address && (
-            <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label="Refresh balance" title="Refresh balance" disabled={activeBalance.isFetching} onClick={() => { void activeBalance.refetch(); }}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6 shrink-0"
+              aria-label="Refresh balance"
+              title="Refresh balance"
+              disabled={activeBalance.isFetching}
+              onClick={() => {
+                void activeBalance.refetch();
+              }}
+            >
               <RefreshCw className={cn("size-3", activeBalance.isFetching && "animate-spin")} />
             </Button>
           )}
         </div>
       </div>
-      {address && activeBalance.isError && <p className="mt-1 text-xs text-danger">Could not read wallet balance. Retry the balance refresh.</p>}
+      {address && activeBalance.isError && (
+        <p className="mt-1 text-xs text-danger">
+          Could not read wallet balance. Retry the balance refresh.
+        </p>
+      )}
       <Input
         type="number"
         min="0"
@@ -488,7 +548,11 @@ function SwapPanel({ t }: { t: TokenView }) {
             key={i}
             variant="secondary"
             size="sm"
-            disabled={t.graduated || (side === "sell" && (!address || tokenBalance.isError || tokenBalance.data === undefined))}
+            disabled={
+              t.graduated ||
+              (side === "sell" &&
+                (!address || tokenBalance.isError || tokenBalance.data === undefined))
+            }
             onClick={() => setAmt(v)}
             className="rounded-md bg-surface px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground"
           >
@@ -541,11 +605,6 @@ function SwapPanel({ t }: { t: TokenView }) {
           "Connect wallet"
         )}
       </Button>
-      {t.graduated && (
-        <Button asChild variant="outline" className="mt-2 w-full">
-          <Link to="/dex">Open DEX</Link>
-        </Button>
-      )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
@@ -557,7 +616,9 @@ function SwapPanel({ t }: { t: TokenView }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={busy || !!err || balance === undefined} onClick={submit}>Confirm</AlertDialogAction>
+            <AlertDialogAction disabled={busy || !!err || balance === undefined} onClick={submit}>
+              Confirm
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
