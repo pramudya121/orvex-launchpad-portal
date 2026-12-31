@@ -13,7 +13,7 @@ import { bondingCurveAbi } from "@/lib/web3/abi";
 import { useState, useId, useEffect, useRef } from "react";
 import { createSubmissionLock } from "@/lib/submission-lock";
 import { transactionAmount } from "@/lib/web3/trade-safety";
-import { Loader2, Upload } from "lucide-react";
+import { Check, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { tokensQuery } from "@/lib/queries";
 import { supplyAllocation } from "@/lib/supply";
 import { validateLogoSize } from "@/lib/logo-upload";
+import { normalizeSocial } from "@/lib/social-links";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -58,6 +59,17 @@ export const Route = createFileRoute("/create")({
 });
 
 const STEPS = ["Basic info", "Launch", "Socials", "Preview"];
+const DRAFT_KEY = "orvex-launch-draft";
+const BUY_PRESETS = ["0", "0.1", "0.5", "1"];
+const EMPTY_FORM = {
+  name: "",
+  symbol: "",
+  description: "",
+  devBuy: "0",
+  twitter: "",
+  telegram: "",
+  website: "",
+};
 
 const readB64 = (file: File) =>
   new Promise<string>((res, rej) => {
@@ -75,37 +87,65 @@ function Create() {
   const doIndex = useServerFn(indexTx);
   const submissionLock = useRef(createSubmissionLock());
   const [step, setStep] = useState(0);
-  const [f, setF] = useState({
-    name: "",
-    symbol: "",
-    description: "",
-    devBuy: "0",
-    twitter: "",
-    telegram: "",
-    website: "",
-  });
+  const [f, setF] = useState(EMPTY_FORM);
+  const [draftReady, setDraftReady] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [logo, setLogo] = useState<string | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  useEffect(() => () => { if (logo) URL.revokeObjectURL(logo); }, [logo]);
+  useEffect(
+    () => () => {
+      if (logo) URL.revokeObjectURL(logo);
+    },
+    [logo],
+  );
   const [confirm, setConfirm] = useState(false);
   const [pendingHash, setPendingHash] = useState<string | null>(null);
   const [pendingMeta, setPendingMeta] = useState<Record<string, string | undefined> | undefined>();
-  const [receiptStatus, setReceiptStatus] = useState<"pending" | "success" | "reverted" | null>(null);
+  const [receiptStatus, setReceiptStatus] = useState<"pending" | "success" | "reverted" | null>(
+    null,
+  );
   useEffect(() => {
-    if (!pendingHash) { setReceiptStatus(null); return; }
+    if (!pendingHash) {
+      setReceiptStatus(null);
+      return;
+    }
     let cancelled = false;
     const check = async () => {
       try {
-        const receipt = await publicClient().getTransactionReceipt({ hash: pendingHash as `0x${string}` });
+        const receipt = await publicClient().getTransactionReceipt({
+          hash: pendingHash as `0x${string}`,
+        });
         if (!cancelled) setReceiptStatus(receipt.status);
       } catch {
         if (!cancelled) setReceiptStatus("pending");
       }
     };
     void check();
-    const timer = setInterval(() => { void check(); }, 10_000);
-    return () => { cancelled = true; clearInterval(timer); };
+    const timer = setInterval(() => {
+      void check();
+    }, 10_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [pendingHash]);
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}");
+      const restored = Object.fromEntries(
+        Object.keys(EMPTY_FORM)
+          .filter((k) => typeof draft?.[k] === "string")
+          .map((k) => [k, draft[k]]),
+      );
+      setF((old) => ({ ...old, ...restored }));
+    } catch {
+      sessionStorage.removeItem(DRAFT_KEY);
+    }
+    setDraftReady(true);
+  }, []);
+  useEffect(() => {
+    if (draftReady) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f));
+  }, [draftReady, f]);
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem("orvex-pending-launch");
@@ -114,7 +154,11 @@ function Create() {
       if (/^0x[0-9a-fA-F]{64}$/.test(value.hash)) {
         setPendingHash(value.hash);
         setPendingMeta(value.meta);
-        if (value.form && typeof value.form.name === "string" && typeof value.form.symbol === "string") {
+        if (
+          value.form &&
+          typeof value.form.name === "string" &&
+          typeof value.form.symbol === "string"
+        ) {
           setF((old) => ({ ...old, name: value.form.name, symbol: value.form.symbol }));
         }
         setStep(3);
@@ -127,6 +171,21 @@ function Create() {
     setPendingHash(null);
     setPendingMeta(undefined);
     sessionStorage.removeItem("orvex-pending-launch");
+  };
+  const finishLaunch = () => {
+    clearPending();
+    sessionStorage.removeItem(DRAFT_KEY);
+  };
+  const pickLogo = (file: File | undefined) => {
+    if (!file) return;
+    try {
+      validateLogoSize(file.size, file.type);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Invalid logo");
+      return;
+    }
+    setLogo(URL.createObjectURL(file));
+    setLogoFile(file);
   };
   const [deploy, setDeploy] = useState<{ p: number; label: string } | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -151,9 +210,21 @@ function Create() {
       if (!referenceCurve) throw new Error("No deployed curve available");
       const pc = publicClient();
       const [total, sale, lp] = await Promise.all([
-        pc.readContract({ address: referenceCurve, abi: bondingCurveAbi, functionName: "TOTAL_SUPPLY" }),
-        pc.readContract({ address: referenceCurve, abi: bondingCurveAbi, functionName: "TOKENS_FOR_SALE" }),
-        pc.readContract({ address: referenceCurve, abi: bondingCurveAbi, functionName: "TOKENS_FOR_LP" }),
+        pc.readContract({
+          address: referenceCurve,
+          abi: bondingCurveAbi,
+          functionName: "TOTAL_SUPPLY",
+        }),
+        pc.readContract({
+          address: referenceCurve,
+          abi: bondingCurveAbi,
+          functionName: "TOKENS_FOR_SALE",
+        }),
+        pc.readContract({
+          address: referenceCurve,
+          abi: bondingCurveAbi,
+          functionName: "TOKENS_FOR_LP",
+        }),
       ]);
       return supplyAllocation(total, sale, lp);
     },
@@ -161,9 +232,25 @@ function Create() {
 
   const devBuy = Number(f.devBuy);
   const devBuyValid = Number.isFinite(devBuy) && devBuy >= 0;
-  const valid =
-    (step !== 0 || (f.name.trim() && /^[A-Z0-9]{1,10}$/.test(f.symbol.trim()))) &&
-    (step !== 1 || devBuyValid);
+  const links = {
+    twitter: normalizeSocial("twitter", f.twitter),
+    telegram: normalizeSocial("telegram", f.telegram),
+    website: normalizeSocial("website", f.website),
+  };
+  const basicsValid = !!f.name.trim() && /^[A-Z0-9]{1,10}$/.test(f.symbol);
+  const linksValid = Object.values(links).every((v) => v !== null);
+  const stepValid = [basicsValid, devBuyValid, linksValid, true];
+  const valid = stepValid[step];
+  const symbolTaken = markets.some((t) => t.symbol === f.symbol);
+  const { data: balance } = useQuery({
+    queryKey: ["launchBalance", address],
+    enabled: !!address,
+    refetchInterval: 30_000,
+    queryFn: async () =>
+      Number(formatEther(await publicClient().getBalance({ address: address! }))),
+  });
+  const insufficient =
+    balance !== undefined && fee !== undefined && devBuyValid && balance <= fee + devBuy;
 
   const run = async () => {
     setConfirm(false);
@@ -174,7 +261,8 @@ function Create() {
       const pc = publicClient();
       const [freshFee, funds] = await Promise.all([creationFee(), pc.getBalance({ address })]);
       const initialBuy = devBuy > 0 ? transactionAmount(f.devBuy) : 0n;
-      if (funds <= freshFee + initialBuy) throw new Error("Not enough zkLTC for the launch, initial buy and network fees");
+      if (funds <= freshFee + initialBuy)
+        throw new Error("Not enough zkLTC for the launch, initial buy and network fees");
       if (logoFile) validateLogoSize(logoFile.size, logoFile.type);
       let logoUrl: string | undefined;
       if (logoFile) {
@@ -194,9 +282,9 @@ function Create() {
       }
       const meta = {
         description: f.description,
-        twitter: f.twitter || undefined,
-        telegram: f.telegram || undefined,
-        website: f.website || undefined,
+        twitter: links.twitter || undefined,
+        telegram: links.telegram || undefined,
+        website: links.website || undefined,
         logo: logoUrl,
       };
       setDeploy({ p: 35, label: "Confirm the launch in your wallet" });
@@ -206,7 +294,10 @@ function Create() {
         (hash) => {
           setPendingHash(hash);
           setPendingMeta(meta);
-          sessionStorage.setItem("orvex-pending-launch", JSON.stringify({ hash, meta, form: { name: f.name, symbol } }));
+          sessionStorage.setItem(
+            "orvex-pending-launch",
+            JSON.stringify({ hash, meta, form: { name: f.name, symbol } }),
+          );
         },
       );
       setDeploy({ p: 65, label: "Indexing your token" });
@@ -221,7 +312,7 @@ function Create() {
         toast.warning("Launch confirmed; market indexing needs retry", { description: r.error });
         return;
       }
-      clearPending();
+      finishLaunch();
       toast.success(`${symbol} is live on LitVM`, {
         action: {
           label: "View tx",
@@ -293,21 +384,29 @@ function Create() {
         </div>
         <ol className="mt-6 flex gap-2">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex-1">
-              <div
-                className={cn(
-                  "h-1 rounded-full transition",
-                  i <= step ? "bg-gradient-primary" : "bg-surface",
-                )}
-              />
-              <div
-                className={cn(
-                  "mt-2 text-xs",
-                  i === step ? "text-foreground" : "text-muted-foreground",
-                )}
+            <li key={s} className="flex-1" aria-current={i === step ? "step" : undefined}>
+              <button
+                type="button"
+                disabled={i >= step || !!deploy}
+                onClick={() => setStep(i)}
+                className="w-full text-left enabled:cursor-pointer enabled:hover:opacity-80"
               >
-                {i + 1}. {s}
-              </div>
+                <div
+                  className={cn(
+                    "h-1 rounded-full transition",
+                    i <= step ? "bg-gradient-primary" : "bg-surface",
+                  )}
+                />
+                <div
+                  className={cn(
+                    "mt-2 flex items-center gap-1 text-xs",
+                    i === step ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {i < step && <Check className="size-3 text-success" />}
+                  {i + 1}. {s}
+                </div>
+              </button>
             </li>
           ))}
         </ol>
@@ -315,61 +414,112 @@ function Create() {
         <div className="mt-6 space-y-5 border-t border-border py-6">
           {step === 0 && (
             <>
-              <Field label="Logo">
-                <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-border p-4 transition hover:border-primary-glow/50">
-                  {logo ? (
-                    <img src={logo} alt="" className="size-12 rounded-full object-cover" />
-                  ) : (
-                    <div className="grid size-12 place-items-center rounded-full bg-surface">
-                      <Upload className="size-5 text-muted-foreground" />
-                    </div>
-                  )}
-                  <span className="text-sm text-muted-foreground">PNG or JPG, up to 2MB</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        try { validateLogoSize(file.size, file.type); } catch (error) {
-                          toast.error(error instanceof Error ? error.message : "Invalid logo");
+              <Field label="Logo (optional)">
+                {(id) => (
+                  <div className="flex items-center gap-2">
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragging(true);
+                      }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragging(false);
+                        pickLogo(e.dataTransfer.files[0]);
+                      }}
+                      className={cn(
+                        "flex flex-1 cursor-pointer items-center gap-4 rounded-xl border border-dashed border-border p-4 transition focus-within:ring-2 focus-within:ring-ring hover:border-primary-glow/50",
+                        dragging && "border-primary bg-surface/60",
+                      )}
+                    >
+                      {logo ? (
+                        <img src={logo} alt="" className="size-12 rounded-full object-cover" />
+                      ) : (
+                        <div className="grid size-12 place-items-center rounded-full bg-surface">
+                          <Upload className="size-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <span className="min-w-0 break-all text-sm text-muted-foreground">
+                        {logoFile?.name ??
+                          "Drop an image or click to upload. PNG, JPG, WebP or GIF, up to 2MB"}
+                      </span>
+                      <input
+                        id={id}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="sr-only"
+                        onChange={(e) => {
+                          pickLogo(e.target.files?.[0]);
                           e.target.value = "";
-                          return;
-                        }
-                        if (logo) URL.revokeObjectURL(logo);
-                        setLogo(URL.createObjectURL(file));
-                        setLogoFile(file);
-                      }
-                    }}
+                        }}
+                      />
+                    </label>
+                    {logo && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove logo"
+                        onClick={() => {
+                          setLogo(null);
+                          setLogoFile(null);
+                        }}
+                      >
+                        <X />
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </Field>
+              <Field label="Token name" hint={`${f.name.length}/32`}>
+                {(id) => (
+                  <Input
+                    id={id}
+                    value={f.name}
+                    onChange={(e) => set("name")(e.target.value)}
+                    placeholder="Silver Doge"
+                    maxLength={32}
                   />
-                </label>
+                )}
               </Field>
-              <Field label="Token name">
-                <Input
-                  value={f.name}
-                  onChange={(e) => set("name")(e.target.value)}
-                  placeholder="Silver Doge"
-                  maxLength={32}
-                />
+              <Field label="Symbol" hint={`${f.symbol.length}/10 · letters and numbers`}>
+                {(id) => (
+                  <>
+                    <Input
+                      id={id}
+                      value={f.symbol}
+                      onChange={(e) =>
+                        set("symbol")(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+                      }
+                      placeholder="SDOGE"
+                      maxLength={10}
+                    />
+                    {symbolTaken && (
+                      <p role="status" className="mt-2 text-xs text-danger">
+                        A recent launch already uses ${f.symbol}. A different symbol avoids
+                        confusion.
+                      </p>
+                    )}
+                  </>
+                )}
               </Field>
-              <Field label="Symbol">
-                <Input
-                  value={f.symbol}
-                  onChange={(e) => set("symbol")(e.target.value.toUpperCase())}
-                  placeholder="SDOGE"
-                  maxLength={10}
-                />
+              <Field label="Description (optional)" hint={`${f.description.length}/280`}>
+                {(id) => (
+                  <Textarea
+                    id={id}
+                    value={f.description}
+                    onChange={(e) => set("description")(e.target.value)}
+                    placeholder="What makes it special?"
+                    maxLength={280}
+                  />
+                )}
               </Field>
-              <Field label="Description">
-                <Textarea
-                  value={f.description}
-                  onChange={(e) => set("description")(e.target.value)}
-                  placeholder="What makes it special?"
-                  maxLength={280}
-                />
-              </Field>
-
+              {!basicsValid && (
+                <p className="text-xs text-muted-foreground">
+                  Add a token name and symbol to continue.
+                </p>
+              )}
             </>
           )}
           {step === 1 && (
@@ -382,9 +532,17 @@ function Create() {
                   </Button>
                 </div>
               )}
-              <dl className="grid gap-4 border-y border-border py-4 sm:grid-cols-3" aria-label="Token supply allocation">
+              <dl
+                className="grid gap-4 border-y border-border py-4 sm:grid-cols-3"
+                aria-label="Token supply allocation"
+              >
                 {[
-                  ["Total supply", allocation ? Number(formatEther(allocation.total)).toLocaleString("en-US") : "—"],
+                  [
+                    "Total supply",
+                    allocation
+                      ? Number(formatEther(allocation.total)).toLocaleString("en-US")
+                      : "—",
+                  ],
                   ["Bonding curve sale", allocation ? `${allocation.salePercent}%` : "—"],
                   ["Graduation liquidity", allocation ? `${allocation.lpPercent}%` : "—"],
                 ].map(([label, value]) => (
@@ -394,17 +552,51 @@ function Create() {
                   </div>
                 ))}
               </dl>
-              {supplyError && <p role="alert" className="text-xs text-danger">Contract supply unavailable.</p>}
-              <p className="text-xs text-muted-foreground">Graduation occurs at 100% of the curve sale allocation; the liquidity allocation moves to the DEX.</p>
-              <Field label="Initial buy (zkLTC, optional)">
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={f.devBuy}
-                  onChange={(e) => set("devBuy")(e.target.value)}
-                />
+              {supplyError && (
+                <p role="alert" className="text-xs text-danger">
+                  Contract supply unavailable.
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Graduation occurs at 100% of the curve sale allocation; the liquidity allocation
+                moves to the DEX.
+              </p>
+              <Field
+                label="Initial buy (zkLTC, optional)"
+                hint={balance === undefined ? undefined : `Balance ${balance.toFixed(4)} zkLTC`}
+              >
+                {(id) => (
+                  <div className="space-y-2">
+                    <Input
+                      id={id}
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={f.devBuy}
+                      onChange={(e) => set("devBuy")(e.target.value)}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {BUY_PRESETS.map((v) => (
+                        <Button
+                          key={v}
+                          type="button"
+                          size="sm"
+                          variant={f.devBuy === v ? "secondary" : "outline"}
+                          aria-pressed={f.devBuy === v}
+                          onClick={() => set("devBuy")(v)}
+                        >
+                          {v === "0" ? "None" : `${v} zkLTC`}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </Field>
+              {insufficient && (
+                <p role="alert" className="text-xs text-danger">
+                  Balance is too low for the launch fee, initial buy and network fees.
+                </p>
+              )}
               {!devBuyValid && (
                 <p role="alert" className="text-xs text-danger">
                   Enter a valid non-negative amount.
@@ -432,31 +624,43 @@ function Create() {
             </div>
           )}
           {step === 2 && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="X / Twitter">
-                <Input
-                  value={f.twitter}
-                  onChange={(e) => set("twitter")(e.target.value)}
-                  placeholder="@handle"
-                  maxLength={100}
-                />
-              </Field>
-              <Field label="Telegram">
-                <Input
-                  value={f.telegram}
-                  onChange={(e) => set("telegram")(e.target.value)}
-                  placeholder="t.me/…"
-                  maxLength={100}
-                />
-              </Field>
-              <Field label="Website">
-                <Input
-                  value={f.website}
-                  onChange={(e) => set("website")(e.target.value)}
-                  placeholder="https://"
-                  maxLength={200}
-                />
-              </Field>
+            <div className="space-y-5">
+              <p className="text-sm text-muted-foreground">
+                All optional. Links cannot be edited here after launch.
+              </p>
+              {(
+                [
+                  ["twitter", "X / Twitter", "@handle", 100],
+                  ["telegram", "Telegram", "t.me/yourgroup", 100],
+                  ["website", "Website", "yourtoken.com", 200],
+                ] as const
+              ).map(([key, label, placeholder, max]) => (
+                <Field key={key} label={label}>
+                  {(id) => (
+                    <>
+                      <Input
+                        id={id}
+                        value={f[key]}
+                        onChange={(e) => set(key)(e.target.value)}
+                        placeholder={placeholder}
+                        maxLength={max}
+                        aria-invalid={links[key] === null}
+                      />
+                      {links[key] === null ? (
+                        <p role="alert" className="mt-2 text-xs text-danger">
+                          Enter a valid {label} link.
+                        </p>
+                      ) : (
+                        links[key] && (
+                          <p className="mt-2 break-all text-xs text-muted-foreground">
+                            {links[key]}
+                          </p>
+                        )
+                      )}
+                    </>
+                  )}
+                </Field>
+              ))}
             </div>
           )}
           {step === 3 && (
@@ -464,22 +668,36 @@ function Create() {
               {[
                 ["Name", f.name],
                 ["Symbol", f.symbol],
+                ["Logo", logoFile?.name ?? "None (re-select it if you refreshed)"],
+                ["Description", f.description],
+                ["X / Twitter", links.twitter],
+                ["Telegram", links.telegram],
+                ["Website", links.website],
                 ["Initial buy", devBuy ? `${devBuy} zkLTC (2nd confirmation)` : "None"],
                 ["Network", "LitVM LiteForge"],
                 ["Launch fee", fee === undefined ? "…" : `${fee} zkLTC`],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-lg bg-surface/60 p-3">
+                <div key={k} className="min-w-0 rounded-lg bg-surface/60 p-3">
                   <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className="mt-0.5 font-medium">{v || "—"}</dd>
+                  <dd className="mt-0.5 break-words font-medium">{v || "—"}</dd>
                 </div>
               ))}
             </dl>
+          )}
+          {step === 3 && insufficient && (
+            <p role="alert" className="text-xs text-danger">
+              Balance is too low for the launch fee, initial buy and network fees.
+            </p>
           )}
 
           {pendingHash && !deploy && (
             <div role="status" className="space-y-3 rounded-lg border border-border p-4">
               <p className="text-sm">
-                {receiptStatus === "reverted" ? "Launch transaction reverted. No token was deployed." : receiptStatus === "success" ? "Launch confirmed. Retry adding your token to the market; do not deploy again." : "Launch submitted, waiting for network confirmation. Do not deploy again."}
+                {receiptStatus === "reverted"
+                  ? "Launch transaction reverted. No token was deployed."
+                  : receiptStatus === "success"
+                    ? "Launch confirmed. Retry adding your token to the market; do not deploy again."
+                    : "Launch submitted, waiting for network confirmation. Do not deploy again."}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -494,7 +712,7 @@ function Create() {
                       });
                       if ("error" in result) toast.error(result.error);
                       else {
-                        clearPending();
+                        finishLaunch();
                         navigate({ to: "/token/$symbol", params: { symbol: result.symbol } });
                       }
                     } catch (e) {
@@ -507,7 +725,11 @@ function Create() {
                 >
                   Retry indexing
                 </Button>
-                {receiptStatus === "reverted" && <Button variant="outline" onClick={clearPending}>Dismiss failed launch</Button>}
+                {receiptStatus === "reverted" && (
+                  <Button variant="outline" onClick={clearPending}>
+                    Dismiss failed launch
+                  </Button>
+                )}
                 <Button variant="link" asChild>
                   <a href={explorerTx(pendingHash)} target="_blank" rel="noreferrer">
                     View transaction
@@ -543,7 +765,13 @@ function Create() {
               </Button>
             ) : (
               <Button
-                disabled={!!deploy || !!pendingHash || fee === undefined || !devBuyValid}
+                disabled={
+                  !!deploy ||
+                  !!pendingHash ||
+                  fee === undefined ||
+                  !stepValid.every(Boolean) ||
+                  insufficient
+                }
                 onClick={() => (address ? setConfirm(true) : open())}
                 className="bg-gradient-primary shadow-glow"
               >
@@ -598,12 +826,23 @@ function Create() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string | undefined;
+  children: (id: string) => React.ReactNode;
+}) {
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label id={id}>{label}</Label>
-      <div aria-labelledby={id}>{children}</div>
+      <div className="flex justify-between gap-3">
+        <Label htmlFor={id}>{label}</Label>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </div>
+      <div>{children(id)}</div>
     </div>
   );
 }

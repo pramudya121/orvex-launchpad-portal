@@ -7,6 +7,7 @@ import { activeHolders } from "./market";
 import { boundedMap } from "./bounded-map";
 import { decodeLogo, LOGO_MAX_BYTES } from "./logo-upload";
 import { TOKEN_PAGE_SIZE } from "./pagination";
+import { normalizeSocial, type SocialKind } from "./social-links";
 
 type TokenRow = Database["public"]["Tables"]["tokens"]["Row"];
 type TradeRow = Database["public"]["Tables"]["token_trades"]["Row"];
@@ -240,6 +241,13 @@ export const getTokenDetail = createServerFn({ method: "GET" })
     return { token: toView(t, tv, stats.get(t.id)), trades: tv };
   });
 
+const social = (kind: SocialKind, max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((v) => normalizeSocial(kind, v) || undefined)
+    .optional();
+
 const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "Invalid wallet address");
 
 /** Uploads a token logo before launch; the returned URL is attached when the launch is indexed. */
@@ -285,9 +293,9 @@ export const indexTx = createServerFn({ method: "POST" })
         meta: z
           .object({
             description: z.string().max(280).optional(),
-            twitter: z.string().max(100).optional(),
-            telegram: z.string().max(100).optional(),
-            website: z.string().max(200).optional(),
+            twitter: social("twitter", 100),
+            telegram: social("telegram", 100),
+            website: social("website", 200),
             logo: z.string().url().max(2000).optional(),
           })
           .optional(),

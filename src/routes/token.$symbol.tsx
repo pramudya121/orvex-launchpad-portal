@@ -1,3 +1,4 @@
+import { normalizeSocial } from "@/lib/social-links";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -131,9 +132,9 @@ function TokenPage() {
             >
               Explorer
             </a>
-            {t.website && (
+            {normalizeSocial("website", t.website ?? "") && (
               <a
-                href={t.website}
+                href={normalizeSocial("website", t.website ?? "") ?? undefined}
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-foreground"
