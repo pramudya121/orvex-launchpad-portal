@@ -9,7 +9,6 @@ import {
   Wallet,
   PieChart,
   Trophy,
-  ArrowLeftRight,
   ShieldCheck,
   Droplets,
 } from "lucide-react";
@@ -29,7 +28,7 @@ import { tokensQuery } from "@/lib/queries";
 import { useWallet } from "./wallet";
 import { supabase } from "@/integrations/supabase/client";
 import { TokenLogo } from "./TokenLogo";
-import orvexLogo from "@/assets/orvex-logo.jpg.asset.json";
+
 import { useOwnerAccess } from "./useOwnerAccess";
 
 const NAV = [
@@ -38,7 +37,6 @@ const NAV = [
   { to: "/trending", label: "Trending", icon: Flame },
   { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { to: "/create", label: "Create", icon: Plus },
-  { to: "/dex", label: "DEX", icon: ArrowLeftRight },
   { to: "/portfolio", label: "Portfolio", icon: PieChart },
   { to: "/faucet", label: "Faucet", icon: Droplets },
   { to: "/admin", label: "Admin", icon: ShieldCheck },
@@ -57,7 +55,14 @@ export function Shell({ children }: { children: ReactNode }) {
       if (timer) return;
       timer = setTimeout(() => {
         timer = undefined;
-        for (const key of ["tokens", "token", "portfolio", "leaderboard", "live-trades", "trade-balance"])
+        for (const key of [
+          "tokens",
+          "token",
+          "portfolio",
+          "leaderboard",
+          "live-trades",
+          "trade-balance",
+        ])
           qc.invalidateQueries({ queryKey: [key] });
       }, 1500);
     };
@@ -88,8 +93,12 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-screen pb-20 lg:pb-0">
       <header className="sticky top-0 z-40 border-b border-border bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4">
-          <Link to="/" aria-label="ORVEX home" className="block h-16 w-20 shrink-0">
-            <img src={orvexLogo.url} alt="ORVEX" className="h-full w-full object-contain" />
+          <Link to="/" aria-label="ForgePad home" className="block h-16 w-36 shrink-0">
+            <img
+              src="/forgepad-logo.webp"
+              alt="ForgePad"
+              className="h-full w-full object-contain"
+            />
           </Link>
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
             {visibleNav.slice(1).map((n) => (
@@ -132,11 +141,11 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
 
       <footer className="mx-auto hidden max-w-[1440px] px-4 py-10 text-xs text-muted-foreground lg:block">
-        © 2026 ORVEX · Memecoin launchpad on LitVM
+        © 2026 ForgePad · Memecoin launchpad on LitVM
       </footer>
 
       <nav
-        className={`fixed inset-x-0 bottom-0 z-40 grid ${isOwner ? "grid-cols-9" : "grid-cols-8"} border-t border-border bg-background/90 backdrop-blur-xl lg:hidden`}
+        className={`fixed inset-x-0 bottom-0 z-40 grid ${isOwner ? "grid-cols-8" : "grid-cols-7"} border-t border-border bg-background/90 backdrop-blur-xl lg:hidden`}
       >
         {visibleNav.map((n) => (
           <Link

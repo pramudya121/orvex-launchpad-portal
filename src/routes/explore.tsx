@@ -17,6 +17,7 @@ import { MarketTable } from "@/components/orvex/MarketTable";
 import { MarketStatus } from "@/components/orvex/MarketStatus";
 import { useWatchlist } from "@/components/orvex/Watchlist";
 import { MarketError, MarketNotFound } from "@/components/orvex/RouteFeedback";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (
@@ -42,21 +43,22 @@ export const Route = createFileRoute("/explore")({
   }),
   head: () => ({
     meta: [
-      { title: "Explore Tokens — ORVEX" },
+      { title: "Explore Tokens — ForgePad" },
       {
         name: "description",
-        content: "Live token markets, bonding curve progress and watchlists on ORVEX.",
+        content: "Live token markets, bonding curve progress and watchlists on ForgePad.",
       },
-      { property: "og:title", content: "Explore Tokens — ORVEX" },
+      { property: "og:title", content: "Explore Tokens — ForgePad" },
       { property: "og:description", content: "Discover token markets on LitVM LiteForge." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   loaderDeps: ({ search }) => ({ q: search.q ?? "", stage: search.stage ?? "all" }),
-  loader: ({ context, deps }) => context.queryClient.ensureInfiniteQueryData(
-    tokenPagesQuery(deps.q, deps.stage as "all" | "curve" | "graduated" | "favorites"),
-  ),
+  loader: ({ context, deps }) =>
+    context.queryClient.ensureInfiniteQueryData(
+      tokenPagesQuery(deps.q, deps.stage as "all" | "curve" | "graduated" | "favorites"),
+    ),
   pendingComponent: () => (
     <div className="token-grid">
       {Array.from({ length: 12 }, (_, i) => (
@@ -87,7 +89,9 @@ function Explore() {
   };
   const navigate = Route.useNavigate();
   const [searchInput, setSearchInput] = useState(s.q);
-  useEffect(() => { setSearchInput(s.q); }, [s.q]);
+  useEffect(() => {
+    setSearchInput(s.q);
+  }, [s.q]);
   useEffect(() => {
     if (searchInput === s.q) return;
     const timer = setTimeout(() => {
@@ -96,8 +100,15 @@ function Explore() {
     return () => clearTimeout(timer);
   }, [searchInput, s.q, navigate]);
   const { favorites } = useWatchlist();
-  const pages = useInfiniteQuery(tokenPagesQuery(s.q, s.stage as "all" | "curve" | "graduated" | "favorites", favorites));
-  const data = useMemo(() => [...new Map((pages.data?.pages.flatMap((p) => p.tokens) ?? []).map((t) => [t.id, t])).values()], [pages.data]);
+  const pages = useInfiniteQuery(
+    tokenPagesQuery(s.q, s.stage as "all" | "curve" | "graduated" | "favorites", favorites),
+  );
+  const data = useMemo(
+    () => [
+      ...new Map((pages.data?.pages.flatMap((p) => p.tokens) ?? []).map((t) => [t.id, t])).values(),
+    ],
+    [pages.data],
+  );
   const update = (value: Partial<typeof s>) =>
     navigate({ search: (old) => ({ ...old, ...value }), replace: true });
   const list = useMemo(
@@ -105,20 +116,30 @@ function Explore() {
     [data, s.q, s.sort, s.stage, favorites, s.win],
   );
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="min-w-0">
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-            ORVEX MARKETS
+    <div className="space-y-6">
+      <section className="glass relative overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary/20 blur-3xl"
+        />
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+          <div className="min-w-0">
+            <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
+              ForgePad Markets
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Explore</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {data.length} tokens · LitVM LiteForge testnet
+            </p>
           </div>
-          <h1 className="text-3xl font-bold">Explore</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {data.length} tokens · LitVM LiteForge testnet
-          </p>
+          <MarketStatus />
         </div>
-        <MarketStatus />
-      </div>
-      <div className="flex flex-wrap items-center gap-1 border-b border-border pb-3">
+      </section>
+      <div
+        role="tablist"
+        aria-label="Token stage"
+        className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card/60 p-1"
+      >
         {(
           [
             ["all", "All tokens"],
@@ -127,17 +148,24 @@ function Explore() {
             ["favorites", "Watchlist"],
           ] as const
         ).map(([k, l]) => (
-          <Button
+          <button
             key={k}
-            variant={s.stage === k ? "secondary" : "ghost"}
-            size="sm"
+            type="button"
+            role="tab"
+            aria-selected={s.stage === k}
             onClick={() => update({ stage: k })}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition",
+              s.stage === k
+                ? "bg-primary/20 text-primary-glow ring-1 ring-primary/40"
+                : "text-muted-foreground hover:bg-surface hover:text-foreground",
+            )}
           >
             {l}
             {k === "favorites" && (
-              <span className="font-mono text-muted-foreground">{favorites.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">{favorites.length}</span>
             )}
-          </Button>
+          </button>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
@@ -156,7 +184,10 @@ function Explore() {
               size="icon"
               className="absolute right-0 top-0"
               aria-label="Clear search"
-              onClick={() => { setSearchInput(""); void update({ q: "" }); }}
+              onClick={() => {
+                setSearchInput("");
+                void update({ q: "" });
+              }}
             >
               <X />
             </Button>
@@ -210,10 +241,18 @@ function Explore() {
         </div>
       </div>
       <div className="flex justify-between text-[11px] text-muted-foreground">
-        <span>{list.length} loaded results{pages.hasNextPage ? " · More available" : ""}</span>
+        <span>
+          {list.length} loaded results{pages.hasNextPage ? " · More available" : ""}
+        </span>
         <span>USD estimates · zkLTC reference $85</span>
       </div>
-      {pages.isPending ? <div className="token-grid">{Array.from({length: 6}, (_, i) => <TokenCardSkeleton key={i} />)}</div> : !list.length ? (
+      {pages.isPending ? (
+        <div className="token-grid">
+          {Array.from({ length: 6 }, (_, i) => (
+            <TokenCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : !list.length ? (
         <div className="border-y border-border py-16 text-center">
           <Compass className="mx-auto size-8 text-muted-foreground" />
           <h2 className="mt-4 font-semibold">
@@ -241,8 +280,28 @@ function Explore() {
       ) : (
         <MarketTable tokens={list} win={s.win} />
       )}
-      {pages.isError && <p role="alert" className="text-sm text-danger">Token list unavailable. <Button variant="link" onClick={() => pages.refetch()}>Retry</Button></p>}
-      {pages.hasNextPage && <div className="flex justify-center"><Button variant="outline" disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>{pages.isFetchingNextPage ? "Loading…" : "Load more tokens"}</Button></div>}
+      {pages.isError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm"
+        >
+          <span>Token list unavailable.</span>
+          <Button variant="outline" size="sm" onClick={() => pages.refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {pages.hasNextPage && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            disabled={pages.isFetchingNextPage}
+            onClick={() => pages.fetchNextPage()}
+          >
+            {pages.isFetchingNextPage ? "Loading…" : "Load more tokens"}
+          </Button>
+        </div>
+      )}
       <p className="text-[10px] text-muted-foreground">
         Raised is curve funding, not DEX liquidity. Holder counts reflect indexed curve trades, not
         token transfers.

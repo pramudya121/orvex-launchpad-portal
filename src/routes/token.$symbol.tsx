@@ -1,9 +1,10 @@
+import { normalizeSocial } from "@/lib/social-links";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { createSubmissionLock } from "@/lib/submission-lock";
-import { Copy, Heart, Share2, Loader2, RefreshCw } from "lucide-react";
+import { Copy, ExternalLink, Share2, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,19 +54,24 @@ export const Route = createFileRoute("/token/$symbol")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
-        title: loaderData ? `${loaderData.name} ($${loaderData.symbol}) — ORVEX` : "Token — ORVEX",
+        title: loaderData
+          ? `${loaderData.name} ($${loaderData.symbol}) — ForgePad`
+          : "Token — ForgePad",
       },
       {
         name: "description",
         content: loaderData
           ? `Live bonding-curve chart and trading for ${loaderData.name} on LitVM.`
-          : "Token on ORVEX",
+          : "Token on ForgePad",
       },
       {
         property: "og:title",
-        content: loaderData ? `${loaderData.name} on ORVEX` : "Token — ORVEX",
+        content: loaderData ? `${loaderData.name} on ForgePad` : "Token — ForgePad",
       },
-      { property: "og:description", content: "Live chart, curve progress and trading on ORVEX." },
+      {
+        property: "og:description",
+        content: "Live chart, curve progress and trading on ForgePad.",
+      },
     ],
   }),
   component: TokenPage,
@@ -106,78 +112,105 @@ function TokenPage() {
       .slice(0, 10);
   }, [trades]);
 
+  const change = t.change24h;
+  const links = {
+    website: normalizeSocial("website", t.website ?? "") || null,
+    twitter: normalizeSocial("twitter", t.twitter ?? "") || null,
+    telegram: normalizeSocial("telegram", t.telegram ?? "") || null,
+  };
+  const stats: [string, string, string][] = [
+    ["Market cap", fmtUsd(t.marketCapUsd), ""],
+    [
+      "24h",
+      `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`,
+      change > 0 ? "text-success" : change < 0 ? "text-danger" : "",
+    ],
+    ["Volume 24h", fmtUsd(t.volume24hUsd), ""],
+    ["Trades 24h", String(t.trades24h), ""],
+    ["Raised", `${t.realBase.toFixed(3)} zkLTC`, ""],
+    ["Holders", String(t.holders), ""],
+    ["Age", fmtAge(t.createdAt), ""],
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <TokenLogo symbol={t.symbol} url={t.logoUrl} size={64} />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">{t.name}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            ${t.symbol}
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(t.address);
-                toast("Contract copied");
-              }}
-              className="flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 font-mono text-xs hover:text-foreground"
-            >
-              {short(t.address)} <Copy className="size-3" />
-            </button>
-            <a
-              href={explorerAddress(t.address)}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-md bg-success/15 px-2 py-0.5 text-xs text-success hover:underline"
-            >
-              Explorer
-            </a>
-            {t.website && (
-              <a
-                href={t.website}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-foreground"
+      <section className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-primary/20 blur-3xl"
+        />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="shrink-0 rounded-full bg-gradient-primary p-[3px] shadow-glow">
+              <TokenLogo symbol={t.symbol} url={t.logoUrl} size={68} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-2xl font-bold sm:text-3xl">{t.name}</h1>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                    t.graduated ? "bg-success/15 text-success" : "bg-primary/15 text-primary-glow",
+                  )}
+                >
+                  {t.graduated ? "Graduated" : "Bonding curve"}
+                </span>
+              </div>
+              <div className="mt-1 font-mono text-sm text-primary-glow">${t.symbol}</div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(t.address);
+                    toast("Contract copied");
+                  }}
+                  className="flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1 font-mono text-xs text-muted-foreground transition hover:text-foreground"
+                >
+                  {short(t.address)} <Copy className="size-3" />
+                </button>
+                <LinkChip href={explorerAddress(t.address)}>Explorer</LinkChip>
+                {links.website && <LinkChip href={links.website}>Website</LinkChip>}
+                {links.twitter && <LinkChip href={links.twitter}>X</LinkChip>}
+                {links.telegram && <LinkChip href={links.telegram}>Telegram</LinkChip>}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-4 md:block md:text-right">
+            <div>
+              <div className="font-mono text-3xl font-bold">{fmtUsd(t.priceUsd)}</div>
+              <div className="mt-1 font-mono text-xs text-muted-foreground">
+                {t.price > 0 ? t.price.toPrecision(4) : "0"} zkLTC
+              </div>
+            </div>
+            <div className="flex gap-2 md:mt-3 md:justify-end">
+              <FavoriteButton id={t.id} />
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="Share"
+                onClick={() => {
+                  navigator.clipboard.writeText(location.href);
+                  toast("Link copied");
+                }}
               >
-                Website
-              </a>
-            )}
+                <Share2 />
+              </Button>
+            </div>
           </div>
         </div>
-        <div className="ml-auto flex gap-2">
-          <FavoriteButton id={t.id} />
-          <Button
-            variant="secondary"
-            size="icon"
-            aria-label="Share"
-            onClick={() => {
-              navigator.clipboard.writeText(location.href);
-              toast("Link copied");
-            }}
-          >
-            <Share2 />
-          </Button>
-        </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-        {[
-          ["Price", fmtUsd(t.priceUsd)],
-          ["Market cap", fmtUsd(t.marketCapUsd)],
-          ["24h", `${t.change24h.toFixed(2)}%`],
-          ["Vol 24h", fmtUsd(t.volume24hUsd)],
-          ["Raised", `${t.realBase.toFixed(3)} zkLTC`],
-          ["Holders", String(t.holders)],
-          ["Age", fmtAge(t.createdAt)],
-        ].map(([k, v]) => (
-          <div key={k} className="glass rounded-xl p-3">
-            <div className="text-xs text-muted-foreground">{k}</div>
-            <div className="mt-0.5 font-mono font-semibold">{v}</div>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4 lg:grid-cols-7">
+        {stats.map(([k, v, tone]) => (
+          <div key={k} className="bg-card p-4 last:col-span-2 sm:last:col-span-1">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{k}</div>
+            <div className={cn("mt-1 truncate font-mono text-base font-semibold", tone)}>{v}</div>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
           <PriceChart trades={trades} token={t} />
           <Tabs defaultValue="trades">
             <TabsList>
@@ -185,28 +218,51 @@ function TokenPage() {
               <TabsTrigger value="holders">Holders</TabsTrigger>
               <TabsTrigger value="info">Info</TabsTrigger>
             </TabsList>
-            <TabsContent value="trades" className="glass rounded-2xl">
+            <TabsContent value="trades" className="glass overflow-hidden rounded-2xl">
               {trades.length === 0 ? (
                 <div className="p-8 text-center text-sm text-muted-foreground">No trades yet.</div>
               ) : (
-                <div className="max-h-96 divide-y divide-border overflow-y-auto text-sm">
-                  {trades.slice(0, 50).map((x) => (
-                    <div
-                      key={x.id}
-                      className="grid grid-cols-5 px-4 py-2.5 font-mono text-xs animate-in fade-in"
-                    >
-                      <span className={x.side === "buy" ? "text-success" : "text-danger"}>
-                        {x.side.toUpperCase()}
-                      </span>
-                      <span>{x.baseAmount.toFixed(4)} zkLTC</span>
-                      <span>{fmtNum(x.tokenAmount)}</span>
-                      <span className="text-muted-foreground">{short(x.trader)}</span>
-                      <span className="text-right text-muted-foreground">
-                        {fmtAge(x.createdAt)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-5 border-b border-border px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span>Side</span>
+                    <span>zkLTC</span>
+                    <span>{t.symbol}</span>
+                    <span>Trader</span>
+                    <span className="text-right">Age</span>
+                  </div>
+                  <div className="max-h-96 divide-y divide-border overflow-y-auto text-sm">
+                    {trades.slice(0, 50).map((x) => (
+                      <div
+                        key={x.id}
+                        className="grid grid-cols-5 items-center px-4 py-2.5 font-mono text-xs animate-in fade-in"
+                      >
+                        <span
+                          className={cn(
+                            "w-fit rounded px-1.5 py-0.5 font-semibold",
+                            x.side === "buy"
+                              ? "bg-success/15 text-success"
+                              : "bg-danger/15 text-danger",
+                          )}
+                        >
+                          {x.side.toUpperCase()}
+                        </span>
+                        <span>{x.baseAmount.toFixed(4)}</span>
+                        <span>{fmtNum(x.tokenAmount)}</span>
+                        <a
+                          href={explorerAddress(x.trader)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-muted-foreground transition hover:text-foreground"
+                        >
+                          {short(x.trader)}
+                        </a>
+                        <span className="text-right text-muted-foreground">
+                          {fmtAge(x.createdAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
             </TabsContent>
             <TabsContent value="holders" className="glass space-y-3 rounded-2xl p-4">
@@ -224,42 +280,51 @@ function TokenPage() {
                 />
               ))}
             </TabsContent>
-            <TabsContent value="info" className="glass space-y-3 rounded-2xl p-4 text-sm">
-              <p>{t.description || "No description."}</p>
-              <div className="text-muted-foreground">
-                Creator: <span className="font-mono">{short(t.creator)}</span>
-              </div>
-              <div className="text-muted-foreground">
-                Supply {fmtNum(t.reserves.totalSupply)} · {fmtNum(t.reserves.saleSupply)} on curve ·{" "}
-                {fmtNum(t.reserves.totalSupply - t.reserves.saleSupply)} for DEX liquidity ·{" "}
-                {t.reserves.feeBps / 100}% trade fee
-              </div>
-              {t.curveAddress && (
-                <div className="text-muted-foreground">
-                  Bonding curve:{" "}
-                  <a
-                    className="font-mono hover:text-foreground"
-                    href={explorerAddress(t.curveAddress)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {short(t.curveAddress)}
-                  </a>
-                </div>
-              )}
-              {t.pairAddress && (
-                <div className="text-muted-foreground">
-                  DEX pair:{" "}
-                  <a
-                    className="font-mono hover:text-foreground"
-                    href={explorerAddress(t.pairAddress)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {short(t.pairAddress)}
-                  </a>
-                </div>
-              )}
+            <TabsContent value="info" className="glass space-y-5 rounded-2xl p-5 text-sm">
+              <p className="leading-relaxed text-muted-foreground">
+                {t.description || "No description."}
+              </p>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                {[
+                  ["Creator", short(t.creator), explorerAddress(t.creator)],
+                  ["Total supply", fmtNum(t.reserves.totalSupply), null],
+                  ["On bonding curve", fmtNum(t.reserves.saleSupply), null],
+                  [
+                    "DEX liquidity allocation",
+                    fmtNum(t.reserves.totalSupply - t.reserves.saleSupply),
+                    null,
+                  ],
+                  ["Trade fee", `${t.reserves.feeBps / 100}%`, null],
+                  [
+                    "Bonding curve",
+                    t.curveAddress ? short(t.curveAddress) : "—",
+                    t.curveAddress ? explorerAddress(t.curveAddress) : null,
+                  ],
+                  [
+                    "DEX pair",
+                    t.pairAddress ? short(t.pairAddress) : "Not yet",
+                    t.pairAddress ? explorerAddress(t.pairAddress) : null,
+                  ],
+                ].map(([k, v, href]) => (
+                  <div key={k} className="rounded-lg bg-surface/60 p-3">
+                    <dt className="text-xs text-muted-foreground">{k}</dt>
+                    <dd className="mt-1 font-mono text-xs">
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="transition hover:text-primary-glow"
+                        >
+                          {v}
+                        </a>
+                      ) : (
+                        v
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </TabsContent>
           </Tabs>
         </div>
@@ -338,7 +403,7 @@ function SwapPanel({ t }: { t: TokenView }) {
     setBusy(true);
     try {
       const freshBalance = await qc.fetchQuery(
-        tradeBalanceQuery(address, side === "buy" ? null : t.address as Address),
+        tradeBalanceQuery(address, side === "buy" ? null : (t.address as Address)),
       );
       const balanceError = tradeBalanceError(amt, freshBalance, inUnit);
       if (balanceError) throw new Error(balanceError);
@@ -432,17 +497,42 @@ function SwapPanel({ t }: { t: TokenView }) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>You pay ({inUnit})</span>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span title={balanceText ?? undefined} aria-label={`${inUnit} balance`} className="break-all font-mono">
-            Balance: {!address ? "—" : activeBalance.isPending ? "Loading…" : balanceText === null ? "Unavailable" : `${Number(balanceText) > 0 && Number(balanceText) < 0.00000001 ? "<0.00000001" : Number(balanceText).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${inUnit}`}
+          <span
+            title={balanceText ?? undefined}
+            aria-label={`${inUnit} balance`}
+            className="break-all font-mono"
+          >
+            Balance:{" "}
+            {!address
+              ? "—"
+              : activeBalance.isPending
+                ? "Loading…"
+                : balanceText === null
+                  ? "Unavailable"
+                  : `${Number(balanceText) > 0 && Number(balanceText) < 0.00000001 ? "<0.00000001" : Number(balanceText).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${inUnit}`}
           </span>
           {address && (
-            <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label="Refresh balance" title="Refresh balance" disabled={activeBalance.isFetching} onClick={() => { void activeBalance.refetch(); }}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6 shrink-0"
+              aria-label="Refresh balance"
+              title="Refresh balance"
+              disabled={activeBalance.isFetching}
+              onClick={() => {
+                void activeBalance.refetch();
+              }}
+            >
               <RefreshCw className={cn("size-3", activeBalance.isFetching && "animate-spin")} />
             </Button>
           )}
         </div>
       </div>
-      {address && activeBalance.isError && <p className="mt-1 text-xs text-danger">Could not read wallet balance. Retry the balance refresh.</p>}
+      {address && activeBalance.isError && (
+        <p className="mt-1 text-xs text-danger">
+          Could not read wallet balance. Retry the balance refresh.
+        </p>
+      )}
       <Input
         type="number"
         min="0"
@@ -458,7 +548,11 @@ function SwapPanel({ t }: { t: TokenView }) {
             key={i}
             variant="secondary"
             size="sm"
-            disabled={t.graduated || (side === "sell" && (!address || tokenBalance.isError || tokenBalance.data === undefined))}
+            disabled={
+              t.graduated ||
+              (side === "sell" &&
+                (!address || tokenBalance.isError || tokenBalance.data === undefined))
+            }
             onClick={() => setAmt(v)}
             className="rounded-md bg-surface px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground"
           >
@@ -511,11 +605,6 @@ function SwapPanel({ t }: { t: TokenView }) {
           "Connect wallet"
         )}
       </Button>
-      {t.graduated && (
-        <Button asChild variant="outline" className="mt-2 w-full">
-          <Link to="/dex">Open DEX</Link>
-        </Button>
-      )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
@@ -527,10 +616,26 @@ function SwapPanel({ t }: { t: TokenView }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={busy || !!err || balance === undefined} onClick={submit}>Confirm</AlertDialogAction>
+            <AlertDialogAction disabled={busy || !!err || balance === undefined} onClick={submit}>
+              Confirm
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+function LinkChip({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-xs text-muted-foreground transition hover:text-foreground"
+    >
+      {children}
+      <ExternalLink className="size-3" />
+    </a>
   );
 }

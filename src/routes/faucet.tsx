@@ -32,9 +32,9 @@ export const Route = createFileRoute("/faucet")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "zkLTC Faucet — ORVEX" },
+      { title: "zkLTC Faucet — ForgePad" },
       { name: "description", content: "Claim free zkLTC on LitVM LiteForge: connect your wallet and X account, complete the quests, and claim." },
-      { property: "og:title", content: "zkLTC Faucet — ORVEX" },
+      { property: "og:title", content: "zkLTC Faucet — ForgePad" },
       { property: "og:description", content: "Claim free zkLTC on LitVM LiteForge: connect your wallet and X account, complete the quests, and claim." },
     ],
   }),

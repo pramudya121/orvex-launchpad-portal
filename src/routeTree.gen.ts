@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CreateRouteImport } from './routes/create'
-import { Route as DexRouteImport } from './routes/dex'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FaucetRouteImport } from './routes/faucet'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
@@ -36,11 +35,6 @@ const AdminRoute = AdminRouteImport.update({
 const CreateRoute = CreateRouteImport.update({
   id: '/create',
   path: '/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DexRoute = DexRouteImport.update({
-  id: '/dex',
-  path: '/dex',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -93,7 +87,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/create': typeof CreateRoute
-  '/dex': typeof DexRoute
   '/explore': typeof ExploreRoute
   '/faucet': typeof FaucetRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -108,7 +101,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/create': typeof CreateRoute
-  '/dex': typeof DexRoute
   '/explore': typeof ExploreRoute
   '/faucet': typeof FaucetRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -124,7 +116,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/create': typeof CreateRoute
-  '/dex': typeof DexRoute
   '/explore': typeof ExploreRoute
   '/faucet': typeof FaucetRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -141,7 +132,6 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/create'
-    | '/dex'
     | '/explore'
     | '/faucet'
     | '/leaderboard'
@@ -156,7 +146,6 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/create'
-    | '/dex'
     | '/explore'
     | '/faucet'
     | '/leaderboard'
@@ -171,7 +160,6 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/create'
-    | '/dex'
     | '/explore'
     | '/faucet'
     | '/leaderboard'
@@ -187,7 +175,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   CreateRoute: typeof CreateRoute
-  DexRoute: typeof DexRoute
   ExploreRoute: typeof ExploreRoute
   FaucetRoute: typeof FaucetRoute
   LeaderboardRoute: typeof LeaderboardRoute
@@ -219,13 +206,6 @@ declare module '@tanstack/react-router' {
       path: '/create'
       fullPath: '/create'
       preLoaderRoute: typeof CreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dex': {
-      id: '/dex'
-      path: '/dex'
-      fullPath: '/dex'
-      preLoaderRoute: typeof DexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore': {
@@ -308,7 +288,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   CreateRoute: CreateRoute,
-  DexRoute: DexRoute,
   ExploreRoute: ExploreRoute,
   FaucetRoute: FaucetRoute,
   LeaderboardRoute: LeaderboardRoute,

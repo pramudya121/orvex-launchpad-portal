@@ -67,8 +67,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ORVEX — Memecoin Launchpad on LitVM" },
-      { name: "description", content: "Launch, discover and trade memecoins on LitVM with ORVEX." },
+      { title: "ForgePad — Memecoin Launchpad on LitVM" },
+      {
+        name: "description",
+        content: "Launch, discover and trade memecoins on LitVM with ForgePad.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -80,7 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap",
       },
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: "/forgepad-logo.webp", type: "image/webp" },
     ],
   }),
   shellComponent: RootShell,

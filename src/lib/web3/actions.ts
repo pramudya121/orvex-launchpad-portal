@@ -8,12 +8,11 @@ import {
   feeManagerAbi,
   launchTokenAbi,
   referralAbi,
-  routerAbi,
 } from "./abi";
 import { CONTRACTS } from "./chain";
 import { publicClient, walletClient } from "./client";
 import { CURVE } from "../curve";
-import { minimumOutput, transactionAmount, validateSwapPath } from "./trade-safety";
+import { minimumOutput, transactionAmount } from "./trade-safety";
 
 const toWei = transactionAmount;
 
@@ -167,118 +166,6 @@ export async function createOnchain(
   return { hash, token: launch.args.token, curve: launch.args.curve };
 }
 
-// ---------------- DEX (UniswapV2 router) ----------------
-
-export const routePath = (from: Address | null, to: Address | null): Address[] => {
-  const a = from ?? CONTRACTS.wzkltc,
-    b = to ?? CONTRACTS.wzkltc;
-  if (a === CONTRACTS.wzkltc || b === CONTRACTS.wzkltc) return [a, b];
-  return [a, CONTRACTS.wzkltc, b];
-};
-
-export async function quoteSwap(from: Address | null, to: Address | null, amountIn: bigint) {
-  if (amountIn <= 0n) return null;
-  const pc = publicClient();
-  const direct = [from ?? CONTRACTS.wzkltc, to ?? CONTRACTS.wzkltc] as Address[];
-  const tries = [direct, routePath(from, to)].filter(
-    (p, i, arr) => i === 0 || p.length !== arr[0]?.length,
-  );
-  for (const path of tries) {
-    try {
-      const out = (await pc.readContract({
-        address: CONTRACTS.router,
-        abi: routerAbi,
-        functionName: "getAmountsOut",
-        args: [amountIn, path],
-      })) as bigint[];
-      const amountOut = out[out.length - 1];
-      if (amountOut !== undefined && amountOut > 0n) return { path, amountOut };
-    } catch {
-      /* no pool on this path */
-    }
-  }
-  return null;
-}
-
-export async function swap(
-  account: Address,
-  from: Address | null,
-  to: Address | null,
-  amountIn: bigint,
-  amountOutMin: bigint,
-  path: Address[],
-) {
-  if (amountIn <= 0n || amountOutMin <= 0n)
-    throw new Error("Amount and minimum output must be positive");
-  const wrapping = (!from && to === CONTRACTS.wzkltc) || (from === CONTRACTS.wzkltc && !to);
-  if (!wrapping) validateSwapPath(from, to, CONTRACTS.wzkltc, path);
-  const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
-  const w = await walletClient(account);
-  // Native zkLTC ↔ WzkLTC is a plain wrap/unwrap, no pool needed.
-  if (!from && to === CONTRACTS.wzkltc)
-    return confirm(
-      await w.writeContract({
-        address: CONTRACTS.wzkltc,
-        abi: [
-          {
-            type: "function",
-            name: "deposit",
-            inputs: [],
-            outputs: [],
-            stateMutability: "payable",
-          },
-        ] as const,
-        functionName: "deposit",
-        value: amountIn,
-      }),
-    );
-  if (from === CONTRACTS.wzkltc && !to)
-    return confirm(
-      await w.writeContract({
-        address: CONTRACTS.wzkltc,
-        abi: [
-          {
-            type: "function",
-            name: "withdraw",
-            inputs: [{ name: "wad", type: "uint256" }],
-            outputs: [],
-            stateMutability: "nonpayable",
-          },
-        ] as const,
-        functionName: "withdraw",
-        args: [amountIn],
-      }),
-    );
-  if (!from)
-    return confirm(
-      await w.writeContract({
-        address: CONTRACTS.router,
-        abi: routerAbi,
-        functionName: "swapExactETHForTokens",
-        args: [amountOutMin, path, account, deadline],
-        value: amountIn,
-      }),
-    );
-  await ensureAllowance(account, from, CONTRACTS.router, amountIn);
-  if (!to)
-    return confirm(
-      await w.writeContract({
-        address: CONTRACTS.router,
-        abi: routerAbi,
-        functionName: "swapExactTokensForETH",
-        args: [amountIn, amountOutMin, path, account, deadline],
-      }),
-    );
-  return confirm(
-    await w.writeContract({
-      address: CONTRACTS.router,
-      abi: routerAbi,
-      functionName: "swapExactTokensForTokens",
-      args: [amountIn, amountOutMin, path, account, deadline],
-    }),
-  );
-}
-
 export async function tokenBalance(account: Address, token: Address | null) {
   const pc = publicClient();
   if (!token) return pc.getBalance({ address: account });
@@ -337,13 +224,41 @@ export async function feeManagerState(): Promise<FeeManagerState> {
   const [owner, treasury, team, marketing, tShare, teamShare, mShare, paused, balance] =
     await Promise.all([
       pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "owner" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "treasury" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "teamWallet" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "marketingWallet" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "treasuryShare" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "teamShare" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "marketingShare" }),
-      pc.readContract({ address: CONTRACTS.feeManager, abi: feeManagerAbi, functionName: "paused" }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "treasury",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "teamWallet",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "marketingWallet",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "treasuryShare",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "teamShare",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "marketingShare",
+      }),
+      pc.readContract({
+        address: CONTRACTS.feeManager,
+        abi: feeManagerAbi,
+        functionName: "paused",
+      }),
       pc.getBalance({ address: CONTRACTS.feeManager }),
     ]);
   return {
@@ -370,7 +285,16 @@ export async function isAuthorizedCollector(account: Address) {
 
 async function feeManagerWrite(
   account: Address,
-  functionName: "setWallets" | "setShares" | "setCollector" | "pause" | "unpause" | "distributeETH" | "distributeToken" | "emergencyWithdrawETH" | "emergencyWithdrawToken",
+  functionName:
+    | "setWallets"
+    | "setShares"
+    | "setCollector"
+    | "pause"
+    | "unpause"
+    | "distributeETH"
+    | "distributeToken"
+    | "emergencyWithdrawETH"
+    | "emergencyWithdrawToken",
   args: readonly unknown[] = [],
 ) {
   const w = await walletClient(account);
@@ -384,18 +308,28 @@ async function feeManagerWrite(
   );
 }
 
-export const feeManagerSetWallets = (account: Address, treasury: Address, team: Address, marketing: Address) =>
-  feeManagerWrite(account, "setWallets", [treasury, team, marketing]);
-export const feeManagerSetShares = (account: Address, treasury: bigint, team: bigint, marketing: bigint) =>
-  feeManagerWrite(account, "setShares", [treasury, team, marketing]);
+export const feeManagerSetWallets = (
+  account: Address,
+  treasury: Address,
+  team: Address,
+  marketing: Address,
+) => feeManagerWrite(account, "setWallets", [treasury, team, marketing]);
+export const feeManagerSetShares = (
+  account: Address,
+  treasury: bigint,
+  team: bigint,
+  marketing: bigint,
+) => feeManagerWrite(account, "setShares", [treasury, team, marketing]);
 export const feeManagerSetCollector = (account: Address, collector: Address, status: boolean) =>
   feeManagerWrite(account, "setCollector", [collector, status]);
 export const feeManagerPause = (account: Address) => feeManagerWrite(account, "pause");
 export const feeManagerUnpause = (account: Address) => feeManagerWrite(account, "unpause");
-export const feeManagerDistributeETH = (account: Address) => feeManagerWrite(account, "distributeETH");
+export const feeManagerDistributeETH = (account: Address) =>
+  feeManagerWrite(account, "distributeETH");
 export const feeManagerDistributeToken = (account: Address, token: Address) =>
   feeManagerWrite(account, "distributeToken", [token]);
-export const feeManagerEmergencyETH = (account: Address) => feeManagerWrite(account, "emergencyWithdrawETH");
+export const feeManagerEmergencyETH = (account: Address) =>
+  feeManagerWrite(account, "emergencyWithdrawETH");
 export const feeManagerEmergencyToken = (account: Address, token: Address) =>
   feeManagerWrite(account, "emergencyWithdrawToken", [token]);
 

@@ -13,12 +13,12 @@ import { MarketError, MarketNotFound } from "@/components/orvex/RouteFeedback";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ORVEX — Live Launchpad Markets" },
+      { title: "ForgePad — Live Launchpad Markets" },
       {
         name: "description",
         content: "Discover launches, track bonding curves and trade tokens on LitVM LiteForge.",
       },
-      { property: "og:title", content: "ORVEX — Live Launchpad Markets" },
+      { property: "og:title", content: "ForgePad — Live Launchpad Markets" },
       {
         property: "og:description",
         content: "Live token markets and bonding curve launches on LitVM.",
@@ -61,19 +61,23 @@ function Home() {
   ];
   return (
     <div className="home-market space-y-8">
-      <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-6">
-        <div className="min-w-0">
+      <section className="glass relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-20 -top-24 size-72 rounded-full bg-primary/20 blur-3xl"
+        />
+        <div className="relative min-w-0">
           <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
             LITVM LITEFORGE · TESTNET
           </div>
           <h1 className="text-3xl font-extrabold sm:text-4xl">
-            ORVEX <span className="font-normal text-muted-foreground">Markets</span>
+            ForgePad <span className="font-normal text-muted-foreground">Markets</span>
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             New launches. Open markets. On-chain momentum.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-3">
+        <div className="relative flex flex-col items-end gap-3">
           <MarketStatus />
           <Button asChild>
             <Link to="/create">
@@ -111,14 +115,11 @@ function Home() {
           ))}
         </section>
       )}
-      <section className="grid grid-cols-2 gap-y-5 border-b border-border pb-6 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div
-            key={s.label}
-            className="min-w-0 border-l border-border px-4 first:border-l-0 first:pl-0"
-          >
+          <div key={s.label} className="glass min-w-0 rounded-xl p-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <s.icon className="size-3.5" />
+              <s.icon className="size-3.5 text-primary-glow" />
               {s.label}
             </div>
             <div className="mt-2 break-words font-mono text-xl font-semibold">{s.value}</div>
@@ -187,20 +188,6 @@ function Home() {
           </div>
         </aside>
       </div>
-      <section className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-5">
-        <div>
-          <h2 className="font-semibold">DEX markets</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Swap assets and inspect live pool reserves.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to="/dex">
-            Open DEX
-            <ArrowUpRight />
-          </Link>
-        </Button>
-      </section>
     </div>
   );
 }

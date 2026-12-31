@@ -7,6 +7,7 @@ import { activeHolders } from "./market";
 import { boundedMap } from "./bounded-map";
 import { decodeLogo, LOGO_MAX_BYTES } from "./logo-upload";
 import { TOKEN_PAGE_SIZE } from "./pagination";
+import { normalizeSocial, type SocialKind } from "./social-links";
 
 type TokenRow = Database["public"]["Tables"]["tokens"]["Row"];
 type TradeRow = Database["public"]["Tables"]["token_trades"]["Row"];
@@ -112,10 +113,16 @@ async function loadStats(sb: ReturnType<typeof publicClient>, ids: string[]) {
     sb.rpc("token_market_all_stats", { token_ids: ids }),
     sb.rpc("token_market_short_stats", { token_ids: ids }),
   ]);
-  if (recent.error || lifetime.error || short.error) throw new Error("Market statistics could not be loaded");
+  if (recent.error || lifetime.error || short.error)
+    throw new Error("Market statistics could not be loaded");
   const shortMap = new Map((short.data ?? []).map((s) => [s.token_id, s]));
   const all = new Map((lifetime.data ?? []).map((s) => [s.token_id, s]));
-  return new Map((recent.data ?? []).map((s) => [s.token_id, { ...s, ...all.get(s.token_id), ...shortMap.get(s.token_id) }]));
+  return new Map(
+    (recent.data ?? []).map((s) => [
+      s.token_id,
+      { ...s, ...all.get(s.token_id), ...shortMap.get(s.token_id) },
+    ]),
+  );
 }
 
 function toView(t: TokenRow, trades: TradeView[], stats?: MarketStats): TokenView {
@@ -168,6 +175,9 @@ function toView(t: TokenRow, trades: TradeView[], stats?: MarketStats): TokenVie
   };
 }
 
+/** Tokens created before this instant are hidden from every read; newer launches stay visible. */
+const TOKENS_VISIBLE_SINCE = "2026-12-31T21:15:00Z";
+
 export const listTokens = createServerFn({ method: "GET" }).handler(
   async (): Promise<TokenView[]> => {
     const sb = publicClient();
@@ -175,6 +185,7 @@ export const listTokens = createServerFn({ method: "GET" }).handler(
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .order("created_at", { ascending: false })
       .limit(TOKEN_PAGE_SIZE);
     if (error) throw new Error("Could not load tokens");
@@ -187,29 +198,56 @@ export const listTokens = createServerFn({ method: "GET" }).handler(
 );
 
 export const listTokenPage = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({
-    cursor: z.object({ createdAt: z.string().datetime({ offset: true }), id: z.string().uuid() }).nullable().default(null),
-    q: z.string().max(100).default(""),
-    stage: z.enum(["all", "curve", "graduated", "favorites"]).default("all"),
-    favorites: z.array(z.string().uuid()).max(1000).default([]),
-  }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        cursor: z
+          .object({ createdAt: z.string().datetime({ offset: true }), id: z.string().uuid() })
+          .nullable()
+          .default(null),
+        q: z.string().max(100).default(""),
+        stage: z.enum(["all", "curve", "graduated", "favorites"]).default("all"),
+        favorites: z.array(z.string().uuid()).max(1000).default([]),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const sb = publicClient();
-    let query = sb.from("tokens").select("*").eq("onchain", true);
-    if (data.stage === "curve" || data.stage === "graduated") query = query.eq("graduated", data.stage === "graduated");
+    let query = sb
+      .from("tokens")
+      .select("*")
+      .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE);
+    if (data.stage === "curve" || data.stage === "graduated")
+      query = query.eq("graduated", data.stage === "graduated");
     if (data.stage === "favorites") {
       if (!data.favorites.length) return { tokens: [] as TokenView[], nextCursor: null };
       query = query.in("id", data.favorites);
     }
     const q = data.q.replace(/[^a-zA-Z0-9 _-]/g, "").trim();
     if (q) query = query.or(`name.ilike.%${q}%,symbol.ilike.%${q}%,address.ilike.%${q}%`);
-    if (data.cursor) query = query.or(`created_at.lt.${data.cursor.createdAt},and(created_at.eq.${data.cursor.createdAt},id.lt.${data.cursor.id})`);
-    const { data: rows, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(TOKEN_PAGE_SIZE + 1);
+    if (data.cursor)
+      query = query.or(
+        `created_at.lt.${data.cursor.createdAt},and(created_at.eq.${data.cursor.createdAt},id.lt.${data.cursor.id})`,
+      );
+    const { data: rows, error } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(TOKEN_PAGE_SIZE + 1);
     if (error) throw new Error("Could not load tokens");
     const page = (rows ?? []).slice(0, TOKEN_PAGE_SIZE);
-    const stats = await loadStats(sb, page.map((t) => t.id));
+    const stats = await loadStats(
+      sb,
+      page.map((t) => t.id),
+    );
     const last = page.at(-1);
-    return { tokens: page.map((t) => toView(t, [], stats.get(t.id))), nextCursor: (rows?.length ?? 0) > TOKEN_PAGE_SIZE && last ? { createdAt: last.created_at, id: last.id } : null };
+    return {
+      tokens: page.map((t) => toView(t, [], stats.get(t.id))),
+      nextCursor:
+        (rows?.length ?? 0) > TOKEN_PAGE_SIZE && last
+          ? { createdAt: last.created_at, id: last.id }
+          : null,
+    };
   });
 
 export const getTokenDetail = createServerFn({ method: "GET" })
@@ -222,6 +260,7 @@ export const getTokenDetail = createServerFn({ method: "GET" })
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .eq("symbol", data.symbol.toUpperCase())
       .order("created_at")
       .limit(1)
@@ -239,6 +278,13 @@ export const getTokenDetail = createServerFn({ method: "GET" })
     const tv = (trades ?? []).map(toTrade);
     return { token: toView(t, tv, stats.get(t.id)), trades: tv };
   });
+
+const social = (kind: SocialKind, max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((v) => normalizeSocial(kind, v) || undefined)
+    .optional();
 
 const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "Invalid wallet address");
 
@@ -285,9 +331,9 @@ export const indexTx = createServerFn({ method: "POST" })
         meta: z
           .object({
             description: z.string().max(280).optional(),
-            twitter: z.string().max(100).optional(),
-            telegram: z.string().max(100).optional(),
-            website: z.string().max(200).optional(),
+            twitter: social("twitter", 100),
+            telegram: social("telegram", 100),
+            website: social("website", 200),
             logo: z.string().url().max(2000).optional(),
           })
           .optional(),
@@ -315,6 +361,7 @@ export const getPortfolio = createServerFn({ method: "GET" })
       .from("tokens")
       .select("*")
       .eq("onchain", true)
+      .gte("created_at", TOKENS_VISIBLE_SINCE)
       .limit(500);
     if (tokensError) throw new Error("Portfolio tokens could not be loaded");
     const { data: trades, error: tradesError } = await sb
@@ -329,14 +376,13 @@ export const getPortfolio = createServerFn({ method: "GET" })
     const { formatEther } = await import("viem");
     const c = chainClient();
     const list = tokens ?? [];
-    const bals = await boundedMap(
-      list, (t) =>
-        c.readContract({
-          address: t.address as `0x${string}`,
-          abi: launchTokenAbi,
-          functionName: "balanceOf",
-          args: [data.address as `0x${string}`],
-        }),
+    const bals = await boundedMap(list, (t) =>
+      c.readContract({
+        address: t.address as `0x${string}`,
+        abi: launchTokenAbi,
+        functionName: "balanceOf",
+        args: [data.address as `0x${string}`],
+      }),
     );
     const holdings = list
       .map((t, i) => {
@@ -359,10 +405,13 @@ export const getPortfolio = createServerFn({ method: "GET" })
       partial: list.length >= 500 || (trades?.length ?? 0) >= 1000,
       holdings,
       created: list.filter((t) => t.creator === a).map((t) => toView(t, [])),
-      history: (trades ?? []).slice(0, 20).map((x) => ({
-        ...toTrade(x),
-        symbol: list.find((h) => h.id === x.token_id)?.symbol ?? "?",
-      })),
+      history: (trades ?? [])
+        .filter((x) => list.some((t) => t.id === x.token_id))
+        .slice(0, 20)
+        .map((x) => ({
+          ...toTrade(x),
+          symbol: list.find((h) => h.id === x.token_id)?.symbol ?? "?",
+        })),
     };
   });
 
@@ -373,6 +422,7 @@ export const getLeaderboard = createServerFn({ method: "GET" }).handler(async ()
     .from("tokens")
     .select("*")
     .eq("onchain", true)
+    .gte("created_at", TOKENS_VISIBLE_SINCE)
     .limit(500);
   if (tokensError) throw new Error("Leaderboard tokens could not be loaded");
   const { data: trades, error: tradesError } = await sb
@@ -438,19 +488,33 @@ export const getLeaderboard = createServerFn({ method: "GET" }).handler(async ()
   };
 });
 
-export type LiveTrade = TradeView & { symbol: string; logoUrl: string | null; priceUsd: number; valueUsd: number };
+export type LiveTrade = TradeView & {
+  symbol: string;
+  logoUrl: string | null;
+  priceUsd: number;
+  valueUsd: number;
+};
 /** Latest indexed curve trades across all tokens for the global live ticker. */
-export const listLiveTrades = createServerFn({ method: "GET" }).handler(async (): Promise<LiveTrade[]> => {
-  const sb = publicClient();
-  const { data, error } = await sb
-    .from("token_trades")
-    .select("*, tokens!inner(symbol, logo_url)")
-    .order("created_at", { ascending: false })
-    .limit(30);
-  if (error) throw new Error("Could not load live trades");
-  return (data ?? []).map((r) => {
-    const tk = r.tokens as unknown as { symbol: string; logo_url: string | null };
-    const t = toTrade(r);
-    return { ...t, symbol: tk.symbol, logoUrl: tk.logo_url, priceUsd: t.price * CURVE.baseUsd, valueUsd: t.baseAmount * CURVE.baseUsd };
-  });
-});
+export const listLiveTrades = createServerFn({ method: "GET" }).handler(
+  async (): Promise<LiveTrade[]> => {
+    const sb = publicClient();
+    const { data, error } = await sb
+      .from("token_trades")
+      .select("*, tokens!inner(symbol, logo_url)")
+      .gte("tokens.created_at", TOKENS_VISIBLE_SINCE)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (error) throw new Error("Could not load live trades");
+    return (data ?? []).map((r) => {
+      const tk = r.tokens as unknown as { symbol: string; logo_url: string | null };
+      const t = toTrade(r);
+      return {
+        ...t,
+        symbol: tk.symbol,
+        logoUrl: tk.logo_url,
+        priceUsd: t.price * CURVE.baseUsd,
+        valueUsd: t.baseAmount * CURVE.baseUsd,
+      };
+    });
+  },
+);
