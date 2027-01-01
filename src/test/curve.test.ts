@@ -34,6 +34,8 @@ describe("bonding curve", () => {
     const q = quoteBuy(initialReserves(), 10_000);
     expect(q.capped).toBe(true);
     expect(q.tokenAmount).toBe(800_000_000);
+    expect(q.baseAmount).toBeLessThan(10_000);
+    expect(q.baseAmount).toBeGreaterThan(0);
     expect(progress({ ...initialReserves(), tokensSold: q.tokenAmount })).toBe(100);
   });
 

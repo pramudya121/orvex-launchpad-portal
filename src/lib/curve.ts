@@ -20,13 +20,21 @@ export function quoteBuy(r: Reserves, baseIn: number): Quote {
   if (!(baseIn > 0)) throw new Error("Amount must be positive");
   const remaining = r.saleSupply - r.tokensSold;
   if (remaining <= 0) throw new Error("Curve completed");
-  const fee = (baseIn * r.feeBps) / 10_000;
-  const net = baseIn - fee;
+  let usedBase = baseIn;
+  let fee = (usedBase * r.feeBps) / 10_000;
+  let net = usedBase - fee;
   let tokensOut = (net * r.virtualToken) / (r.virtualBase + net);
   const capped = tokensOut > remaining;
-  if (capped) tokensOut = remaining;
+  if (capped) {
+    if (r.virtualToken <= remaining) throw new Error("Cannot quote the remaining curve supply");
+    const netForRemaining = (r.virtualBase * remaining) / (r.virtualToken - remaining);
+    usedBase = Math.min(baseIn, netForRemaining / (1 - r.feeBps / 10_000));
+    fee = (usedBase * r.feeBps) / 10_000;
+    net = usedBase - fee;
+    tokensOut = remaining;
+  }
   const nextPrice = (r.virtualBase + net) / (r.virtualToken - tokensOut);
-  return { baseAmount: baseIn, tokenAmount: tokensOut, fee, price: net / tokensOut, priceImpact: (nextPrice / spotPrice(r) - 1) * 100, capped };
+  return { baseAmount: usedBase, tokenAmount: tokensOut, fee, price: net / tokensOut, priceImpact: (nextPrice / spotPrice(r) - 1) * 100, capped };
 }
 
 /** Sell `tokensIn` tokens back to the curve. */

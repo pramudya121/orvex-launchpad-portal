@@ -12,7 +12,7 @@ import {
 import { CONTRACTS } from "./chain";
 import { publicClient, walletClient } from "./client";
 import { CURVE } from "../curve";
-import { minimumOutput, transactionAmount } from "./trade-safety";
+import { capCurveBuyInput, minimumOutput, transactionAmount } from "./trade-safety";
 
 const toWei = transactionAmount;
 
@@ -84,8 +84,27 @@ export async function buyOnchain(
   baseIn: number | string,
   _expectedTokens: number,
 ) {
-  const amount = toWei(baseIn);
-  const minimum = await curveMinimum(curve, amount, "buy");
+  const requested = toWei(baseIn);
+  const pc = publicClient();
+  const [reserves, protocol, creator] = await Promise.all([
+    pc.readContract({ address: curve, abi: bondingCurveAbi, functionName: "getReserves" }),
+    pc.readContract({ address: curve, abi: bondingCurveAbi, functionName: "protocolFeeBps" }),
+    pc.readContract({ address: curve, abi: bondingCurveAbi, functionName: "creatorFeeBps" }),
+  ]);
+  const [vToken, vBase, remaining] = reserves;
+  const fees = protocol + creator;
+  const cappedBuy = capCurveBuyInput(requested, vBase, vToken, remaining, Number(fees));
+  const net = cappedBuy.amount - (cappedBuy.amount * fees) / 10_000n;
+  const quoted = await pc.readContract({
+    address: curve,
+    abi: bondingCurveAbi,
+    functionName: "getAmountOut",
+    args: [net, vBase, vToken],
+  });
+  if (cappedBuy.capped && quoted < remaining)
+    throw new Error("Curve changed while quoting; refresh the page and try again");
+  const output = quoted > remaining ? remaining : quoted;
+  const minimum = minimumOutput(output, Math.round(CURVE.slippage * 10_000));
   const w = await walletClient(account);
   return confirm(
     await w.writeContract({
@@ -93,7 +112,7 @@ export async function buyOnchain(
       abi: bondingCurveAbi,
       functionName: "buy",
       args: [minimum],
-      value: amount,
+      value: cappedBuy.amount,
     }),
   );
 }
