@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { quoteBuy, quoteSell, spotPrice, progress, type Reserves } from "@/lib/curve";
+import { quoteBuy, quoteSell, baseToGraduate, spotPrice, progress, type Reserves } from "@/lib/curve";
 
 const initialReserves = (): Reserves => ({
   virtualBase: 30, virtualToken: 1_073_000_000, tokensSold: 0,
@@ -39,5 +39,17 @@ describe("bonding curve", () => {
 
   it("rejects selling more than sold on the curve", () => {
     expect(() => quoteSell(initialReserves(), 1)).toThrow();
+  });
+});
+
+describe("baseToGraduate", () => {
+  it("returns the amount that buys exactly the remaining supply", () => {
+    const r = initialReserves();
+    const q = quoteBuy(r, baseToGraduate(r)!);
+    expect(q.tokenAmount / r.saleSupply).toBeCloseTo(1, 9);
+  });
+
+  it("returns null once the curve is sold out", () => {
+    expect(baseToGraduate({ ...initialReserves(), tokensSold: 800_000_000 })).toBeNull();
   });
 });

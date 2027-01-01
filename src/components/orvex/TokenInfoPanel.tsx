@@ -1,8 +1,7 @@
 import { useMemo } from "react";
-import { fmtAge, fmtNum, fmtUsd, short } from "@/lib/tokens";
+import { fmtUsd } from "@/lib/tokens";
 import { CURVE } from "@/lib/curve";
 import type { TokenView, TradeView } from "@/lib/launchpad.functions";
-import { TokenLogo } from "./TokenLogo";
 import { cn } from "@/lib/utils";
 
 const WINDOWS = [
@@ -15,6 +14,7 @@ const WINDOWS = [
 /** Price change vs the last trade at or before the window start (else first trade inside it). */
 function windowChangePct(trades: TradeView[], now: number, ms: number, current: number) {
   const sorted = [...trades].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+  if (!sorted.some((t) => +new Date(t.createdAt) > now - ms)) return 0;
   let base: number | null = null;
   for (const t of sorted) {
     if (+new Date(t.createdAt) <= now - ms) base = t.price;
@@ -27,7 +27,17 @@ function windowChangePct(trades: TradeView[], now: number, ms: number, current: 
   return (current / base - 1) * 100;
 }
 
-function SplitBar({ left, right, leftLabel, rightLabel }: { left: number; right: number; leftLabel: string; rightLabel: string }) {
+function SplitBar({
+  left,
+  right,
+  leftLabel,
+  rightLabel,
+}: {
+  left: number;
+  right: number;
+  leftLabel: string;
+  rightLabel: string;
+}) {
   const total = left + right;
   const pct = total > 0 ? (left / total) * 100 : 50;
   return (
@@ -51,6 +61,7 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
     const sells = day.filter((x) => x.side === "sell");
     const buyVol = buys.reduce((s, x) => s + x.baseAmount, 0);
     const sellVol = sells.reduce((s, x) => s + x.baseAmount, 0);
+    const makers = new Set(day.map((x) => x.trader.toLowerCase())).size;
     const buyers = new Set(buys.map((x) => x.trader.toLowerCase())).size;
     const sellers = new Set(sells.map((x) => x.trader.toLowerCase())).size;
     return {
@@ -58,44 +69,23 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
       sells: sells.length,
       buyVol: buyVol * CURVE.baseUsd,
       sellVol: sellVol * CURVE.baseUsd,
+      makers,
       buyers,
       sellers,
-      changes: WINDOWS.map(([label, ms]) => [label, windowChangePct(trades, now, ms, t.price)] as const),
+      changes: WINDOWS.map(
+        ([label, ms]) => [label, windowChangePct(trades, now, ms, t.price)] as const,
+      ),
     };
   }, [trades, now, t.price]);
 
-  const fdv = t.reserves.totalSupply * t.priceUsd;
-
   return (
     <div className="glass rounded-2xl p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="font-semibold">Information</span>
-        <span className="font-mono text-xs text-muted-foreground">${t.symbol}</span>
-      </div>
-      <div className="flex items-center gap-3">
-        <TokenLogo symbol={t.symbol} url={t.logoUrl} size={44} />
-        <div className="min-w-0">
-          <div className="truncate font-bold">{t.name}</div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {short(t.address)} · {fmtAge(t.createdAt)}
-          </div>
-        </div>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-semibold">Market activity</h2>
+        <span className="text-xs text-muted-foreground">Last 24h</span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        {[
-          ["PRICE USD", fmtUsd(t.priceUsd)],
-          ["PRICE ZKLTC", t.price > 0 ? t.price.toPrecision(4) : "0"],
-          ["FDV", fmtUsd(fdv)],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-lg bg-surface/60 p-2.5">
-            <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{k}</div>
-            <div className="mt-1 truncate font-mono text-xs font-bold">{v}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-3 grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         {stats.changes.map(([label, v]) => (
           <div key={label} className="rounded-lg bg-surface/60 p-2 text-center">
             <div className="text-[9px] font-semibold text-muted-foreground">{label}</div>
@@ -116,7 +106,10 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
         <div>
           <div className="mb-1.5 flex justify-between">
             <span className="text-xs text-muted-foreground">
-              TXNS <span className="font-mono font-bold text-foreground">{stats.buys + stats.sells}</span>
+              TXNS{" "}
+              <span className="font-mono font-bold text-foreground">
+                {stats.buys + stats.sells}
+              </span>
             </span>
           </div>
           <SplitBar
@@ -130,7 +123,9 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
           <div className="mb-1.5 flex justify-between">
             <span className="text-xs text-muted-foreground">
               VOLUME{" "}
-              <span className="font-mono font-bold text-foreground">{fmtUsd(stats.buyVol + stats.sellVol)}</span>
+              <span className="font-mono font-bold text-foreground">
+                {fmtUsd(stats.buyVol + stats.sellVol)}
+              </span>
             </span>
           </div>
           <SplitBar
@@ -143,8 +138,7 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
         <div>
           <div className="mb-1.5 flex justify-between">
             <span className="text-xs text-muted-foreground">
-              MAKERS{" "}
-              <span className="font-mono font-bold text-foreground">{Math.max(stats.buyers, stats.sellers) ? stats.buyers + stats.sellers : 0}</span>
+              MAKERS <span className="font-mono font-bold text-foreground">{stats.makers}</span>
             </span>
           </div>
           <SplitBar
@@ -154,10 +148,6 @@ export function TokenInfoPanel({ t, trades }: { t: TokenView; trades: TradeView[
             rightLabel={`${stats.sellers} sellers`}
           />
         </div>
-      </div>
-
-      <div className="mt-4 border-t border-border pt-3 font-mono text-[10px] text-muted-foreground">
-        Supply {fmtNum(t.reserves.totalSupply)} · {fmtNum(t.reserves.saleSupply)} on curve · {t.reserves.feeBps / 100}% fee
       </div>
     </div>
   );

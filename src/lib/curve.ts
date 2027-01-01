@@ -7,13 +7,37 @@ export const CURVE = {
 } as const;
 
 /** virtualBase = vEth, virtualToken = vToken, tokensSold = sold on curve, realBase = rEth (zkLTC raised). */
-export type Reserves = { virtualBase: number; virtualToken: number; tokensSold: number; realBase: number; saleSupply: number; totalSupply: number; feeBps: number };
+export type Reserves = {
+  virtualBase: number;
+  virtualToken: number;
+  tokensSold: number;
+  realBase: number;
+  saleSupply: number;
+  totalSupply: number;
+  feeBps: number;
+};
 
 export const spotPrice = (r: Reserves) => (r.virtualToken > 0 ? r.virtualBase / r.virtualToken : 0);
-export const progress = (r: Reserves) => (r.saleSupply > 0 ? Math.min(100, (r.tokensSold / r.saleSupply) * 100) : 0);
+export const progress = (r: Reserves) =>
+  r.saleSupply > 0 ? Math.min(100, (r.tokensSold / r.saleSupply) * 100) : 0;
 export const marketCapBase = (r: Reserves) => spotPrice(r) * r.totalSupply;
 
-export type Quote = { baseAmount: number; tokenAmount: number; fee: number; price: number; priceImpact: number; capped: boolean };
+export type Quote = {
+  baseAmount: number;
+  tokenAmount: number;
+  fee: number;
+  price: number;
+  priceImpact: number;
+  capped: boolean;
+};
+
+/** Estimated zkLTC (fee included) needed to buy out the remaining curve supply. */
+export function baseToGraduate(r: Reserves): number | null {
+  const remaining = r.saleSupply - r.tokensSold;
+  if (remaining <= 0 || r.virtualToken <= remaining || r.feeBps >= 10_000) return null;
+  const net = (r.virtualBase * remaining) / (r.virtualToken - remaining);
+  return net / (1 - r.feeBps / 10_000);
+}
 
 /** Buy with `baseIn` zkLTC (fee included). Caps at the remaining curve supply. */
 export function quoteBuy(r: Reserves, baseIn: number): Quote {
@@ -26,7 +50,14 @@ export function quoteBuy(r: Reserves, baseIn: number): Quote {
   const capped = tokensOut > remaining;
   if (capped) tokensOut = remaining;
   const nextPrice = (r.virtualBase + net) / (r.virtualToken - tokensOut);
-  return { baseAmount: baseIn, tokenAmount: tokensOut, fee, price: net / tokensOut, priceImpact: (nextPrice / spotPrice(r) - 1) * 100, capped };
+  return {
+    baseAmount: baseIn,
+    tokenAmount: tokensOut,
+    fee,
+    price: net / tokensOut,
+    priceImpact: (nextPrice / spotPrice(r) - 1) * 100,
+    capped,
+  };
 }
 
 /** Sell `tokensIn` tokens back to the curve. */
@@ -36,5 +67,12 @@ export function quoteSell(r: Reserves, tokensIn: number): Quote {
   const gross = (tokensIn * r.virtualBase) / (r.virtualToken + tokensIn);
   const fee = (gross * r.feeBps) / 10_000;
   const nextPrice = (r.virtualBase - gross) / (r.virtualToken + tokensIn);
-  return { baseAmount: gross - fee, tokenAmount: tokensIn, fee, price: gross / tokensIn, priceImpact: (nextPrice / spotPrice(r) - 1) * 100, capped: false };
+  return {
+    baseAmount: gross - fee,
+    tokenAmount: tokensIn,
+    fee,
+    price: gross / tokensIn,
+    priceImpact: (nextPrice / spotPrice(r) - 1) * 100,
+    capped: false,
+  };
 }

@@ -11,11 +11,16 @@ import { buildCandles, TIMEFRAMES, type Timeframe } from "@/lib/tokens";
 import type { TokenView, TradeView } from "@/lib/launchpad.functions";
 import { CURVE } from "@/lib/curve";
 import { cn } from "@/lib/utils";
-import { Camera, Flame, Maximize2, Minimize2 } from "lucide-react";
+import { Camera, Maximize2, Minimize2 } from "lucide-react";
 import { toast } from "sonner";
 
 // lightweight-charts cannot parse oklch() strings — use fixed sRGB values matching the theme.
-const COLORS = { up: "#34d399", down: "#f87171", text: "#94a3b8", grid: "rgba(148, 163, 184, 0.12)" };
+const COLORS = {
+  up: "#34d399",
+  down: "#f87171",
+  text: "#94a3b8",
+  grid: "rgba(148, 163, 184, 0.12)",
+};
 
 type Metric = "price" | "mcap";
 type Currency = "usd" | "base";
@@ -33,7 +38,11 @@ const TF_LABELS: Record<Timeframe, string> = {
 export function PriceChart({ trades, token }: { trades: TradeView[]; token: TokenView }) {
   const wrap = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const api = useRef<{ chart: IChartApi; c: ISeriesApi<"Candlestick">; v: ISeriesApi<"Histogram"> } | null>(null);
+  const api = useRef<{
+    chart: IChartApi;
+    c: ISeriesApi<"Candlestick">;
+    v: ISeriesApi<"Histogram">;
+  } | null>(null);
   const [tf, setTf] = useState<Timeframe>("15m");
   const [metric, setMetric] = useState<Metric>("price");
   const [currency, setCurrency] = useState<Currency>("usd");
@@ -45,7 +54,11 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
     const chart = createChart(ref.current, {
       autoSize: true,
       localization: { locale: "en-US" },
-      layout: { background: { color: "transparent" }, textColor: fg, fontFamily: "JetBrains Mono, monospace" },
+      layout: {
+        background: { color: "transparent" },
+        textColor: fg,
+        fontFamily: "JetBrains Mono, monospace",
+      },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: grid },
       timeScale: { borderColor: grid, timeVisible: true },
@@ -56,9 +69,16 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
       wickUpColor: up,
       wickDownColor: down,
       borderVisible: false,
-      priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => "$" + p.toPrecision(4) },
+      priceFormat: {
+        type: "custom",
+        minMove: 1e-12,
+        formatter: (p: number) => "$" + p.toPrecision(4),
+      },
     });
-    const v = chart.addSeries(HistogramSeries, { priceScaleId: "", priceFormat: { type: "volume" } });
+    const v = chart.addSeries(HistogramSeries, {
+      priceScaleId: "",
+      priceFormat: { type: "volume" },
+    });
     v.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     api.current = { chart, c, v };
     const onFs = () => setFull(!!document.fullscreenElement);
@@ -80,9 +100,13 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
         minMove: 1e-12,
         formatter: (p: number) =>
           currency === "usd"
-            ? "$" + (metric === "mcap" ? p.toLocaleString("en-US", { maximumFractionDigits: 0 }) : p.toPrecision(4))
-            : (metric === "mcap" ? p.toLocaleString("en-US", { maximumFractionDigits: 2 }) : p.toPrecision(6)) +
-              " zkLTC",
+            ? "$" +
+              (metric === "mcap"
+                ? p.toLocaleString("en-US", { maximumFractionDigits: 0 })
+                : p.toPrecision(4))
+            : (metric === "mcap"
+                ? p.toLocaleString("en-US", { maximumFractionDigits: 2 })
+                : p.toPrecision(6)) + " zkLTC",
       },
     });
   }, [metric, currency]);
@@ -90,7 +114,8 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
   useEffect(() => {
     const a = api.current;
     if (!a) return;
-    const start = [...trades].sort((x, y) => +new Date(x.createdAt) - +new Date(y.createdAt))[0]?.price ?? 0;
+    const start =
+      [...trades].sort((x, y) => +new Date(x.createdAt) - +new Date(y.createdAt))[0]?.price ?? 0;
     const supply = metric === "mcap" ? token.reserves.totalSupply : 1;
     const usd = currency === "usd" ? CURVE.baseUsd : 1;
     const k = supply * usd;
@@ -109,7 +134,12 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
         color: c.close >= c.open ? COLORS.up : COLORS.down,
       })),
     );
-    a.chart.timeScale().fitContent();
+    // With only a few candles, fitContent would stretch each one across the whole chart.
+    if (candles.length < 40)
+      a.chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: candles.length - 40, to: candles.length + 2 });
+    else a.chart.timeScale().fitContent();
   }, [trades, tf, metric, currency, token.reserves.totalSupply]);
 
   const snapshot = () => {
@@ -128,24 +158,8 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
     else void wrap.current?.requestFullscreen();
   };
 
-  const pct = Math.min(100, token.progress);
-
   return (
     <div ref={wrap} className="glass min-w-0 rounded-2xl bg-background p-3">
-      {/* Graduation progress lives inside the chart terminal */}
-      <div className="mb-3 flex items-center gap-3">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-glow">
-          <Flame className="size-3.5" /> Graduation
-        </span>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
-          <div
-            className={cn("h-full rounded-full transition-all", token.graduated ? "bg-success" : "bg-gradient-primary")}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <span className="font-mono text-xs text-muted-foreground">{pct.toFixed(0)}%</span>
-      </div>
-
       <div className="mb-2 flex flex-wrap items-center gap-1">
         <div className="flex rounded-md bg-surface p-0.5">
           {(["price", "mcap"] as const).map((m) => (
@@ -154,7 +168,9 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
               onClick={() => setMetric(m)}
               className={cn(
                 "rounded px-2.5 py-1 font-mono text-xs capitalize transition",
-                metric === m ? "bg-background text-foreground shadow" : "text-muted-foreground hover:text-foreground",
+                metric === m
+                  ? "bg-background text-foreground shadow"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {m === "price" ? "Price" : "MCap"}
@@ -168,7 +184,9 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
               onClick={() => setCurrency(c)}
               className={cn(
                 "rounded px-2.5 py-1 font-mono text-xs transition",
-                currency === c ? "bg-background text-foreground shadow" : "text-muted-foreground hover:text-foreground",
+                currency === c
+                  ? "bg-background text-foreground shadow"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {c === "usd" ? "USD" : "zkLTC"}
@@ -182,7 +200,9 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
             onClick={() => setTf(k)}
             className={cn(
               "rounded-md px-2.5 py-1 font-mono text-xs transition",
-              tf === k ? "bg-primary/20 text-primary-glow ring-1 ring-primary/40" : "text-muted-foreground hover:bg-surface hover:text-foreground",
+              tf === k
+                ? "bg-primary/20 text-primary-glow ring-1 ring-primary/40"
+                : "text-muted-foreground hover:bg-surface hover:text-foreground",
             )}
           >
             {TF_LABELS[k]}
