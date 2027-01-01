@@ -231,7 +231,7 @@ export function PriceChart({ trades, token }: { trades: TradeView[]; token: Toke
       </div>
 
       <div className="relative">
-        <div ref={ref} className={cn("w-full", full ? "h-[calc(100vh-120px)]" : "h-[420px]")} />
+        <div ref={ref} className={cn("w-full", full ? "h-[calc(100vh-120px)]" : "h-[300px] sm:h-[420px]")} />
         {trades.length === 0 && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
             No trades yet — be the first buyer.
